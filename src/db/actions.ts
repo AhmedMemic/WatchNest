@@ -76,6 +76,9 @@ export async function addFromSearch(info: TitleInfo, status: Status, key: string
   // An anime result can be a later season; the card belongs to the first one.
   const d = await loadDetails(info.id, key, { providers: false }).catch(() => null)
   const full = d?.info ?? info
+  // It turned out to be a season of a show I already have: leave that as it is.
+  const have = full.id !== info.id && (await db.titles.get(full.id))
+  if (have && have.status !== 'hidden') return full.id
   await setStatus(full, status)
   if (d?.release) await noteRelease(full.id, d.release)
   return full.id

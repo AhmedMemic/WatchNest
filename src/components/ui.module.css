@@ -30,6 +30,12 @@
   text-decoration: none;
 }
 
+.secondary[aria-pressed='true'] {
+  gap: 8px;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .primary {
   border: 0;
   background: var(--accent);

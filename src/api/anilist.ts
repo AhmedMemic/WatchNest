@@ -1,5 +1,5 @@
-import type { Person, TitleInfo } from '../types'
-import { isSeries, onePerShow, seasonsOf, type AnimeNode } from '../logic/anime'
+import type { Candidate, Person, TitleInfo } from '../types'
+import { isSeries, onePerShow, sameShow, seasonsOf, type AnimeNode } from '../logic/anime'
 import type { Details } from './tmdb'
 
 const URL_ = 'https://graphql.anilist.co'
@@ -122,6 +122,32 @@ export async function animeStatus(ids: number[]): Promise<Map<number, AnimeStatu
       const next = (m.relations?.edges ?? []).filter((e) => e.node.type === 'ANIME' && e.relationType === 'SEQUEL').map((e) => e.node as M)
       for (const n of next) add(n, [])
       add(m, next.map((n) => n.id))
+    }
+  }
+  return out
+}
+
+/** Recommendations for each of the given entries, best first. */
+export async function animeRecommended(ids: number[]): Promise<Map<number, Candidate[]>> {
+  const brief = 'coverImage{large} isAdult averageScore popularity description(asHtml:false) relations{edges{relationType(version:2) node{id type format}}}'
+  const q = `query($ids:[Int]){Page(perPage:50){media(id_in:$ids,type:ANIME){id recommendations(sort:RATING_DESC,perPage:12){nodes{mediaRecommendation{${NODE} ${brief}}}}}}}`
+  type M = Media & Pick<FullMedia, 'coverImage' | 'description'> & { isAdult: boolean; averageScore: number | null; popularity: number }
+  type Answer = { Page: { media: { id: number; recommendations: { nodes: { mediaRecommendation: M | null }[] } }[] } }
+  const out = new Map<number, Candidate[]>()
+  for (let i = 0; i < ids.length; i += 15) {
+    const { Page } = await ask<Answer>(q, { ids: ids.slice(i, i + 15) })
+    for (const { id, recommendations } of Page.media) {
+      out.set(id, recommendations.nodes.flatMap(({ mediaRecommendation: m }) => {
+        if (!m || m.type !== 'ANIME' || m.isAdult || m.format === 'MUSIC' || !m.averageScore || m.status === 'NOT_YET_RELEASED') return []
+        const after = (m.relations?.edges ?? [])
+          .filter((e) => e.relationType === 'PREQUEL' && e.node.type === 'ANIME' && e.node.format === 'TV' && sameShow(m.id, e.node.id))
+          .map((e) => `anilist:${e.node.id}`)
+        return [{
+          id: `anilist:${m.id}`, source: 'anilist' as const, sourceId: m.id, kind: 'anime' as const, title: nameOf(m),
+          year: m.startDate.year ?? undefined, poster: m.coverImage.large ?? undefined, overview: plainText(m.description),
+          score: m.averageScore / 10, votes: m.popularity, after: after.length ? after : undefined,
+        }]
+      }))
     }
   }
   return out

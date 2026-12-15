@@ -18,7 +18,9 @@ export function LibraryPage() {
   const titles = useTitles()
   // in the address, so going back from a title keeps the view
   const [params, setParams] = useSearchParams()
-  const status = pick(STATUSES, params.get('status'))
+  // reached from For you only
+  const statuses = params.get('status') === 'hidden' ? [...STATUSES, 'hidden' as const] : STATUSES
+  const status = pick(statuses, params.get('status'))
   const kind = pick(KINDS, params.get('kind'))
   const sort = pick(SORTS, params.get('sort'))
   const find = params.get('find') ?? ''
@@ -36,7 +38,7 @@ export function LibraryPage() {
     <Page title={t('nav.library')}>
       <div className={styles.controls}>
         <div className={ui.chips}>
-          {STATUSES.map((s) => (
+          {statuses.map((s) => (
             <button key={s} type="button" aria-pressed={s === status} onClick={() => set('status', s)}>
               {t(`status.${s}`)} {counts[s]}
             </button>

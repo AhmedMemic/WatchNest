@@ -5,6 +5,7 @@ import { db } from '../db/db'
 import { getTmdbKey } from '../db/queries'
 import { isSeries } from '../logic/anime'
 import { today } from '../logic/dates'
+import { pool } from '../logic/pool'
 import {
   brief, connectedNews, daysBetween, expected, factsOf, favouritePeople, followedFranchises, titleNews, type News,
 } from '../logic/releases'
@@ -23,6 +24,8 @@ interface CheckState {
 /** Facts row that says: what is already announced for this title, franchise or person was seen. */
 const lookedAt = (id: string) => `looked:${id}`
 
+const isFollowed = (t: Title) => t.status !== 'dropped' && t.status !== 'hidden'
+
 interface Found {
   news: News[]
   facts: Facts[]
@@ -31,19 +34,6 @@ interface Found {
 
 export async function checkState(): Promise<CheckState> {
   return ((await db.settings.get(STATE))?.value as CheckState | undefined) ?? {}
-}
-
-async function pool<T, R>(list: T[], size: number, work: (x: T) => Promise<R>): Promise<R[]> {
-  const out: R[] = []
-  let i = 0
-  const run = async () => {
-    while (i < list.length) {
-      const n = i++
-      out[n] = await work(list[n])
-    }
-  }
-  await Promise.all(Array.from({ length: size }, run))
-  return out
 }
 
 /** null: TMDB no longer has the title. Other failures stop the check; nothing half-done is saved. */
@@ -58,7 +48,7 @@ async function releaseOf(t: TitleInfo, key: string): Promise<Release | null> {
 
 async function checkTmdb(titles: Title[], old: Map<string, Facts>, key: string, day: string): Promise<Found> {
   const out: Found = { news: [], facts: [], upcoming: [] }
-  const mine = titles.filter((t) => t.source !== 'anilist' && (t.status === 'planned' || (t.source === 'tmdb-tv' && t.status !== 'dropped')))
+  const mine = titles.filter((t) => t.source !== 'anilist' && (t.status === 'planned' || (t.source === 'tmdb-tv' && isFollowed(t))))
   await pool(mine, 6, async (t) => {
     const r = await releaseOf(t, key)
     if (!r) return void out.facts.push({ id: t.id })
@@ -105,7 +95,7 @@ const known = (start: string) => (/^\d{4}-\d\d-\d\d$/.test(start) && !start.incl
 
 async function checkAnime(titles: Title[], old: Map<string, Facts>, key: string | null, day: string): Promise<Found> {
   const out: Found = { news: [], facts: [], upcoming: [] }
-  const mine = titles.filter((t) => t.source === 'anilist' && t.status !== 'dropped')
+  const mine = titles.filter((t) => t.source === 'anilist' && isFollowed(t))
   if (!mine.length) return out
   const nodes = await animeStatus([...new Set(mine.flatMap((t) => [t.sourceId, ...(t.seasonIds ?? [])]))])
   const have = new Set(mine.flatMap((t) => [t.sourceId, ...(t.seasonIds ?? [])]))

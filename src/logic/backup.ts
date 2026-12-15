@@ -12,7 +12,7 @@ export function makeBackup(titles: Title[], now: string): Backup {
 }
 
 const ID = /^(tmdb-movie|tmdb-tv|anilist):\d+$/
-const STATUS = ['planned', 'watching', 'watched', 'dropped']
+const STATUS = ['planned', 'watching', 'watched', 'dropped', 'hidden']
 
 function isTitle(x: unknown): x is Title {
   const t = x as Title

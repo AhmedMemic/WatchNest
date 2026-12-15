@@ -33,7 +33,7 @@ export function MyData() {
   return (
     <>
       <Section title={t('data.title')}>
-        <p>{t('data.count', { n: titles?.length ?? 0 })}</p>
+        <p>{t('data.count', { n: titles?.filter((x) => x.status !== 'hidden').length ?? 0 })}</p>
         <div className={styles.buttons}>
           <button type="button" className={ui.secondary} disabled={!titles?.length} onClick={() => titles && download(titles)}>{t('data.export')}</button>
           <label className={`${ui.secondary} ${styles.file}`}>

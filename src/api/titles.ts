@@ -1,6 +1,6 @@
 import { animeDetails, searchAnime } from './anilist'
-import { animeProviders, searchTmdb, tmdbDetails, type Details } from './tmdb'
-import type { TitleInfo } from '../types'
+import { animeProviders, searchTmdb, servicesOf, tmdbDetails, type Details } from './tmdb'
+import type { Brief, TitleInfo } from '../types'
 
 export class NoKeyError extends Error {}
 
@@ -26,6 +26,21 @@ export async function loadDetails(
   }
   if (!key) throw new NoKeyError()
   return tmdbDetails(p.source === 'tmdb-movie' ? 'movie' : 'tv', p.sourceId, key, signal)
+}
+
+const services = new Map<string, Promise<string[]>>()
+/** Services that stream it here. Empty when unknown; asked once per visit. */
+export function servicesFor(x: Brief, key: string | null): Promise<string[]> {
+  if (!key) return Promise.resolve([])
+  let found = services.get(x.id)
+  if (!found) {
+    found = (x.source === 'anilist'
+      ? animeProviders([x.title], x.year, false, key).then((list) => (list ?? []).map((p) => p.name))
+      : servicesOf(x.source === 'tmdb-movie' ? 'movie' : 'tv', x.sourceId, key)
+    ).catch(() => { services.delete(x.id); return [] })
+    services.set(x.id, found)
+  }
+  return found
 }
 
 export interface SearchResult {

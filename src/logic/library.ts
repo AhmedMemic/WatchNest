@@ -10,7 +10,8 @@ export const isSerial = (t: Pick<TitleInfo, 'source' | 'seasonsReleased'>) =>
 
 /** A new library entry, or an existing one moved to another status. */
 export function withStatus(info: TitleInfo, status: Status, old: Title | undefined, clock: Clock): Title {
-  const base: Title = old ? { ...old } : { ...info, status, addedAt: clock.today, updatedAt: clock.now }
+  // what was hidden from the suggestions has only the few facts of a suggestion
+  const base: Title = old ? { ...(withInfo(old, info) ?? old) } : { ...info, status, addedAt: clock.today, updatedAt: clock.now }
   base.status = status
   base.updatedAt = clock.now
   if (status !== 'planned') delete base.mustWatch
@@ -61,7 +62,7 @@ export function filterLibrary(titles: Title[], f: LibraryFilter): Title[] {
 }
 
 export function countByStatus(titles: Title[]): Record<Status, number> {
-  const n: Record<Status, number> = { planned: 0, watching: 0, watched: 0, dropped: 0 }
+  const n: Record<Status, number> = { planned: 0, watching: 0, watched: 0, dropped: 0, hidden: 0 }
   for (const t of titles) n[t.status]++
   return n
 }

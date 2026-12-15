@@ -1,6 +1,7 @@
 export type Source = 'tmdb-movie' | 'tmdb-tv' | 'anilist'
 export type MediaKind = 'movie' | 'series' | 'anime' | 'documentary'
-export type Status = 'planned' | 'watching' | 'watched' | 'dropped'
+/** 'hidden': a suggestion I'm not interested in. Kept like a title so it syncs and is never suggested again. */
+export type Status = 'planned' | 'watching' | 'watched' | 'dropped' | 'hidden'
 export type Rating = 1 | 2 | 3 | 4 | 5
 
 export interface Person {
@@ -47,6 +48,25 @@ export interface Title extends TitleInfo {
 
 /** The little that a list row or alert needs. */
 export type Brief = Pick<TitleInfo, 'id' | 'source' | 'sourceId' | 'kind' | 'title' | 'year' | 'poster'>
+
+/** Something TMDB or AniList recommends for a title of mine. */
+export interface Candidate extends Brief {
+  overview?: string
+  /** Average, 0-10. */
+  score: number
+  /** How many people that average (AniList: the popularity) stands for. */
+  votes: number
+  /** Anime: ids of the series it continues. */
+  after?: string[]
+}
+
+/** Recommendations for one title of mine (`id`), best first. */
+export interface Recs {
+  id: string
+  /** When they were loaded (ms). */
+  at: number
+  items: Candidate[]
+}
 
 /** When and where something can be watched. */
 export interface Release {

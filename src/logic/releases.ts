@@ -101,7 +101,7 @@ export function favouritePeople(titles: Title[], max = 40): Person[] {
 export function followedFranchises(titles: Title[]): Map<number, string> {
   const best = new Map<number, Title>()
   for (const t of titles) {
-    if (!t.collectionId || t.status === 'dropped' || t.status === 'planned') continue
+    if (!t.collectionId || t.status === 'dropped' || t.status === 'planned' || t.status === 'hidden') continue
     const old = best.get(t.collectionId)
     if (!old || (t.rating ?? 0) > (old.rating ?? 0) || ((t.rating ?? 0) === (old.rating ?? 0) && (t.year ?? 0) < (old.year ?? 0))) best.set(t.collectionId, t)
   }

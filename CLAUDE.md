@@ -6,7 +6,7 @@ a watched title is released, and get good suggestions based on the watch history
 Used mainly on an Android phone (installed to the home screen, ~390 px wide); built on the PC (WSL).
 Books may come later — keep the data model open for other media types, but don't build for them now.
 
-**Status:** Phases 1–4 (library, checklist import, Firebase sync, release alerts) built. See `PLAN.md` for the plan, decisions and what is next.
+**Status:** Phases 1–4 (library, checklist import, Firebase sync, release alerts) and the similar-titles part of Phase 5 built. See `PLAN.md` for the plan, decisions and what is next.
 Repo: `git@github.com:AhmedMemic/WatchNest.git` (public). Live: https://ahmedmemic.github.io/WatchNest/
 Update `PLAN.md` (decisions, phase checkboxes) whenever a decision is made or a phase is done.
 
@@ -48,6 +48,7 @@ plain CSS with tokens + CSS Modules, Vitest. No new dependencies unless clearly 
   Over its limit (30/min per IP) it answers 429 **without CORS headers**: in the browser that looks like a failed connection (handled in `ask()`).
 - **Release alerts:** `src/releases/check.ts` (daily, in the app) + rules in `src/logic/releases.ts`; tables `alerts`, `upcoming`, `facts` are per device, not synced.
   `facts` is what the last check knew; `looked:<id>` rows mark what had its quiet first look.
+- **Suggestions:** `src/suggest/recs.ts` loads, `src/logic/suggest.ts` ranks (pure, live). "Not interested" = status `hidden`: leave it out wherever titles are counted, checked or listed.
 - Local TMDB token for scripts is in `.env.local` (git-ignored); personal data and scripts in `import/` (git-ignored).
 - **Sync** (`src/sync/`): `engine.ts` (no Firebase, tested with a fake cloud) + `firebase.ts` (lazy) + `sync.ts`.
   Every user change of a title must also write its `outbox` row in the same transaction (`save()` in

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useT } from '../i18n/I18nProvider'
-import type { Title, TitleInfo } from '../types'
+import type { Brief, Title, TitleInfo } from '../types'
 import { Icon } from './Icon'
 import styles from './Poster.module.css'
 
@@ -39,7 +39,7 @@ export interface Label {
   strong?: boolean
 }
 
-export function PosterCard({ title, label }: { title: Title; label?: Label }) {
+export function PosterCard({ title, label }: { title: Brief & Partial<Title>; label?: Label }) {
   const { t } = useT()
   return (
     <Link to={titlePath(title.id)} className={styles.card}>
@@ -56,6 +56,6 @@ export function PosterGrid({ titles }: { titles: Title[] }) {
   return <div className={styles.grid}>{titles.map((x) => <PosterCard key={x.id} title={x} />)}</div>
 }
 
-export function PosterRow({ titles, label }: { titles: Title[]; label?: (t: Title) => Label | undefined }) {
+export function PosterRow<T extends Brief>({ titles, label }: { titles: T[]; label?: (t: T) => Label | undefined }) {
   return <div className={styles.row}>{titles.map((x) => <PosterCard key={x.id} title={x} label={label?.(x)} />)}</div>
 }

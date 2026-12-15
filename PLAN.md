@@ -100,9 +100,15 @@ Rules (2026-12-15, in `src/logic/releases.ts`):
 - The check runs in the app (at most every 20 hours, or "Check now"), about 400 small TMDB requests and 2-3 AniList ones. Alerts are not synced: each device finds them itself, so "read" is per device.
 
 ### Phase 5 — suggestions
-- [ ] "Because you liked X" from TMDB/AniList recommendations, without what I've seen
+- [x] **For you** page: similar titles from TMDB/AniList without what I have, plan / seen it / not interested, "because you liked" rows (2026-12-15)
 - [ ] Weekly Claude job with on/off switch; each suggestion has a "why", plan / not interested
 - [ ] On-demand command on the PC ("something light, ~2h, tonight")
+
+Rules for similar titles (in `src/logic/suggest.ts`):
+- Favourites (rated 4+) of each source count; with fewer than 15 of them, watched titles without a rating count a little too.
+- One franchise counts once; average ratings with few votes are pulled towards 6.5; a later anime season is suggested only when I have the show.
+- "Not interested" is a library status (`hidden`), so it syncs, is in the backup and can be undone. It also stops alerts about that title.
+- Recommendations are kept on the device for a month; the ranking is worked out fresh each time.
 
 ### Later (written down so they aren't lost)
 - Custom lists and tags
@@ -118,7 +124,7 @@ Rules (2026-12-15, in `src/logic/releases.ts`):
 ```ts
 type Source = 'tmdb-movie' | 'tmdb-tv' | 'anilist'
 type MediaKind = 'movie' | 'series' | 'anime' | 'documentary'
-type Status = 'planned' | 'watching' | 'watched' | 'dropped'
+type Status = 'planned' | 'watching' | 'watched' | 'dropped' | 'hidden'   // hidden = not interested
 
 Title {
   id: string               // "tmdb-movie:603" | "tmdb-tv:1399" | "anilist:16498" (first season)

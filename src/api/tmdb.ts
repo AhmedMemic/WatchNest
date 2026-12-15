@@ -1,4 +1,4 @@
-import type { MediaKind, Person, Release, TitleInfo } from '../types'
+import type { Candidate, MediaKind, Person, Release, TitleInfo } from '../types'
 import { today } from '../logic/dates'
 import { movieRelease } from '../logic/releases'
 
@@ -252,6 +252,35 @@ export async function moviesOf(person: Person, key: string): Promise<Part[]> {
   return hits
     .filter((h) => !(h.genre_ids ?? []).includes(DOCUMENTARY) && !isAnime(h.original_language, h.genre_ids ?? []))
     .map(toPart)
+}
+
+/** What people who liked this also like. Anime is left to AniList; what is not out yet to the release check. */
+export async function recommended(type: 'movie' | 'tv', id: number, key: string): Promise<Candidate[]> {
+  type Hit = SearchHit & { overview?: string; vote_average?: number; vote_count?: number }
+  let results: Hit[]
+  try {
+    results = (await get<{ results: Hit[] }>(`/${type}/${id}/recommendations`, key, { language: 'en-US' })).results
+  } catch (e) {
+    if (e instanceof GoneError) return []
+    throw e
+  }
+  const source = type === 'movie' ? 'tmdb-movie' : 'tmdb-tv'
+  const day = today()
+  return results.flatMap((h) => {
+    const genres = h.genre_ids ?? []
+    const date = h.release_date ?? h.first_air_date
+    if (!date || date > day || isAnime(h.original_language, genres)) return []
+    return [{
+      id: `${source}:${h.id}`, source, sourceId: h.id, kind: kindOf(type, genres), title: h.title ?? h.name ?? '?',
+      year: yearOf(date), poster: poster(h.poster_path), overview: h.overview || undefined,
+      score: h.vote_average ?? 0, votes: h.vote_count ?? 0,
+    }]
+  })
+}
+
+/** Names of the services that stream it in our region. */
+export async function servicesOf(type: 'movie' | 'tv', id: number, key: string): Promise<string[]> {
+  return providersIn(await get<Providers>(`/${type}/${id}/watch/providers`, key)).map((p) => p.name)
 }
 
 /** Where an AniList title can be watched in our region, found through its TMDB twin. null = no twin. */

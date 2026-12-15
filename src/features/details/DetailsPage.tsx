@@ -68,7 +68,12 @@ function DetailsFor({ id }: { id: string }) {
               </button>
             ))}
           </div>
-          {mine && <MyPart title={mine} />}
+          {(!mine || mine.status === 'hidden') && (
+            <button type="button" className={ui.secondary} aria-pressed={!!mine} onClick={() => void (mine ? removeTitle(id) : choose('hidden'))}>
+              {mine && <Icon name="check" size={18} />}{t('status.hidden')}
+            </button>
+          )}
+          {mine && mine.status !== 'hidden' && <MyPart title={mine} />}
         </>
       )}
       {error && (
@@ -84,7 +89,7 @@ function DetailsFor({ id }: { id: string }) {
       {details?.overview && <p className={styles.overview}>{details.overview}</p>}
       {details && <Where details={details} />}
       {info?.people && <People people={info.people} />}
-      {mine && <Remove id={id} />}
+      {mine && mine.status !== 'hidden' && <Remove id={id} />}
     </Page>
   )
 }
