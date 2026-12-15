@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie'
-import type { Alert, Facts, Recs, Title, Upcoming } from '../types'
+import type { Alert, Facts, Picks, Recs, Title, Upcoming } from '../types'
 
 export interface Setting {
   key: string
@@ -25,6 +25,8 @@ export class WatchNestDB extends Dexie {
   facts!: Table<Facts, string>
   /** Recommendations for my favourites; each device loads them itself. */
   recs!: Table<Recs, string>
+  /** A copy of Claude's picks from the cloud. */
+  picks!: Table<Picks, string>
 
   constructor(name = 'watchnest') {
     // Own name: all apps on ahmedmemic.github.io share one origin.
@@ -34,6 +36,7 @@ export class WatchNestDB extends Dexie {
     this.version(3).stores({ outbox: 'id' })
     this.version(4).stores({ alerts: 'id, read, createdAt', upcoming: 'id', facts: 'id' })
     this.version(5).stores({ recs: 'id' })
+    this.version(6).stores({ picks: 'id' })
   }
 }
 

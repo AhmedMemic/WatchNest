@@ -202,4 +202,11 @@ export const bs: Record<MessageKey, string> = {
   'suggest.failed': '{source} nije odgovorio, pa neki prijedlozi možda nedostaju.',
   'suggest.hiddenList': 'Ne zanima me: {n}',
   'suggest.credit': 'Prijedlozi: TMDB i AniList. Dostupnost: JustWatch.',
+  'claude.weekly': 'Claudeovi sedmični prijedlozi',
+  'claude.weeklyHelp': 'Svakog petka poslijepodne Claude predlaže naslove prema tvojoj biblioteci i objašnjava zašto. Koristi tvoju Claude pretplatu.',
+  'claude.last': 'Posljednji prijedlozi: {when}',
+  'claude.failed': 'Prekidač nije promijenjen. Provjeri vezu.',
+  'claude.title': 'Odabrao Claude · {when}',
+  'claude.wish': 'Tvoja želja: {wish}',
+  'claude.onList': 'Na tvojoj listi',
 }

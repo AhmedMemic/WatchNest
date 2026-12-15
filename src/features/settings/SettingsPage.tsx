@@ -8,6 +8,7 @@ import type { MessageKey } from '../../i18n/en'
 import tmdbLogo from '../../assets/tmdb.svg'
 import { MyData } from './MyData'
 import { SyncCard } from './SyncCard'
+import { WeeklyPicks } from './WeeklyPicks'
 import ui from '../../components/ui.module.css'
 import styles from './Settings.module.css'
 
@@ -33,7 +34,7 @@ export function SettingsPage() {
         <TmdbKey />
       </Section>
       <Section title={t('sync.title')}>
-        <SyncCard />
+        <SyncCard /><WeeklyPicks />
       </Section>
       <MyData />
       <Section title={t('settings.about')}>

@@ -3,9 +3,10 @@
 import { initializeApp } from 'firebase/app'
 import { GoogleAuthProvider, getAuth, onAuthStateChanged, signInWithPopup, signOut as authSignOut, type User } from 'firebase/auth'
 import {
-  Timestamp, collection, doc, getFirestore, onSnapshot, query, serverTimestamp, where, writeBatch,
+  Timestamp, collection, doc, getFirestore, onSnapshot, query, serverTimestamp, setDoc, where, writeBatch,
 } from 'firebase/firestore'
-import type { Title } from '../types'
+import { parseStored } from '../logic/picks'
+import type { Picks, Title } from '../types'
 import { firebaseConfig } from './config'
 import type { Cloud, CloudRow } from './engine'
 
@@ -23,6 +24,22 @@ export async function signIn() {
   return (await signInWithPopup(auth, provider)).user
 }
 export const signOut = () => authSignOut(auth)
+
+export interface FromClaude {
+  picks: Picks[]
+  /** The weekly job may run. */
+  weekly: boolean
+}
+
+/** users/{uid}/claude: the picks (written by scripts/picks.ts) and the switch for the weekly job. */
+export function watchClaude(uid: string, next: (x: FromClaude) => void, error: (e: unknown) => void) {
+  return onSnapshot(collection(fs, 'users', uid, 'claude'), (snap) => {
+    if (snap.metadata.fromCache) return
+    const picks = snap.docs.flatMap((d) => (d.id === 'weekly' || d.id === 'wish' ? parseStored(d.get('json')) ?? [] : []))
+    next({ picks, weekly: snap.docs.some((d) => d.id === 'settings' && d.get('weekly') === true) })
+  }, error)
+}
+export const saveWeekly = (uid: string, weekly: boolean) => setDoc(doc(fs, 'users', uid, 'claude', 'settings'), { weekly })
 
 export function cloudOf(uid: string): Cloud {
   const titles = collection(fs, 'users', uid, 'titles')

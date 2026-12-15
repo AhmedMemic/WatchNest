@@ -68,6 +68,17 @@ export interface Recs {
   items: Candidate[]
 }
 
+/** Suggestions from Claude. 'weekly' comes from the weekly job, 'wish' from the command on the PC. */
+export interface Picks {
+  id: 'weekly' | 'wish'
+  /** When they were made (ISO). */
+  at: string
+  wish?: string
+  items: { info: Candidate; why: { en: string; bs: string } }[]
+  /** Weekly: names suggested before, so they don't come again. */
+  past?: string[]
+}
+
 /** When and where something can be watched. */
 export interface Release {
   /** Can be watched at home somewhere in the world (streaming, digital or disc). */

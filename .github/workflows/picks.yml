@@ -1,0 +1,42 @@
+name: Weekly picks
+
+# Claude Code on my Claude subscription suggests titles; the result goes to Firestore only.
+# This repo and its logs are public: the script prints counts, never titles.
+on:
+  schedule:
+    # Friday 14:00 UTC = 15:00 in Sarajevo (16:00 in summer), before the weekend.
+    - cron: '0 14 * * 5'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: picks
+
+jobs:
+  picks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      # GitHub switches schedules off after 60 days without a commit; this renews it.
+      - name: Keep the schedule alive
+        run: gh workflow enable picks.yml || true
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: npm ci --ignore-scripts
+      - run: npm install -g @anthropic-ai/claude-code
+      - name: Ask Claude for picks
+        run: npm run -s picks
+        env:
+          TZ: Europe/Sarajevo
+          # From `claude setup-token` (subscription), no API credits.
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}

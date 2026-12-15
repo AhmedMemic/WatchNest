@@ -65,3 +65,23 @@
 .failed {
   margin-right: 8px;
 }
+
+.weekly {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.weekly label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--tap);
+  font-weight: 600;
+}
+
+.weekly input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--accent);
+}

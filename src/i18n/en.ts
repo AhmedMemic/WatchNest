@@ -200,6 +200,13 @@ export const en = {
   'suggest.failed': '{source} did not answer, so some suggestions may be missing.',
   'suggest.hiddenList': 'Not interested: {n}',
   'suggest.credit': 'Suggestions from TMDB and AniList. Availability: JustWatch.',
+  'claude.weekly': 'Weekly picks from Claude',
+  'claude.weeklyHelp': 'Every Friday afternoon Claude suggests titles from your library and says why. Uses your Claude subscription.',
+  'claude.last': 'Last picks: {when}',
+  'claude.failed': 'Could not change the switch. Check your connection.',
+  'claude.title': 'Picked by Claude · {when}',
+  'claude.wish': 'Your wish: {wish}',
+  'claude.onList': 'On your list',
 } as const
 
 export type MessageKey = keyof typeof en

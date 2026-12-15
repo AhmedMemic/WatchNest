@@ -254,28 +254,48 @@ export async function moviesOf(person: Person, key: string): Promise<Part[]> {
     .map(toPart)
 }
 
-/** What people who liked this also like. Anime is left to AniList; what is not out yet to the release check. */
+type Rated = SearchHit & { overview?: string; vote_average?: number; vote_count?: number; original_title?: string; original_name?: string }
+
+/** null: anime (AniList has those) or not out yet. */
+function toCandidate(type: 'movie' | 'tv', h: Rated, day: string): Candidate | null {
+  const genres = h.genre_ids ?? []
+  const date = h.release_date ?? h.first_air_date
+  if (!date || date > day || isAnime(h.original_language, genres)) return null
+  const source = type === 'movie' ? 'tmdb-movie' : 'tmdb-tv'
+  return {
+    id: `${source}:${h.id}`, source, sourceId: h.id, kind: kindOf(type, genres), title: h.title ?? h.name ?? '?',
+    year: yearOf(date), poster: poster(h.poster_path), overview: h.overview || undefined,
+    score: h.vote_average ?? 0, votes: h.vote_count ?? 0,
+  }
+}
+
+/** What people who liked this also like. */
 export async function recommended(type: 'movie' | 'tv', id: number, key: string): Promise<Candidate[]> {
-  type Hit = SearchHit & { overview?: string; vote_average?: number; vote_count?: number }
-  let results: Hit[]
   try {
-    results = (await get<{ results: Hit[] }>(`/${type}/${id}/recommendations`, key, { language: 'en-US' })).results
+    const { results } = await get<{ results: Rated[] }>(`/${type}/${id}/recommendations`, key, { language: 'en-US' })
+    return results.flatMap((h) => toCandidate(type, h, today()) ?? [])
   } catch (e) {
     if (e instanceof GoneError) return []
     throw e
   }
-  const source = type === 'movie' ? 'tmdb-movie' : 'tmdb-tv'
-  const day = today()
+}
+
+/** Search results with every name they are known by. */
+export async function findTitles(type: 'movie' | 'tv', query: string, key: string): Promise<{ info: Candidate; names: string[] }[]> {
+  const { results } = await get<{ results: Rated[] }>(`/search/${type}`, key, { query, language: 'en-US' })
   return results.flatMap((h) => {
-    const genres = h.genre_ids ?? []
-    const date = h.release_date ?? h.first_air_date
-    if (!date || date > day || isAnime(h.original_language, genres)) return []
-    return [{
-      id: `${source}:${h.id}`, source, sourceId: h.id, kind: kindOf(type, genres), title: h.title ?? h.name ?? '?',
-      year: yearOf(date), poster: poster(h.poster_path), overview: h.overview || undefined,
-      score: h.vote_average ?? 0, votes: h.vote_count ?? 0,
-    }]
+    const info = toCandidate(type, h, today())
+    return info ? [{ info, names: [info.title, h.original_title ?? h.original_name ?? info.title] }] : []
   })
+}
+
+/** Well rated titles since `from` that Netflix streams in our region, most popular first. */
+export async function newOnNetflix(type: 'movie' | 'tv', from: string, key: string): Promise<Candidate[]> {
+  const { results } = await get<{ results: Rated[] }>(`/discover/${type}`, key, {
+    language: 'en-US', sort_by: 'popularity.desc', watch_region: REGION, with_watch_providers: String(NETFLIX_ID),
+    'vote_average.gte': '6.5', 'vote_count.gte': '50', [type === 'movie' ? 'primary_release_date.gte' : 'first_air_date.gte']: from,
+  })
+  return results.flatMap((h) => toCandidate(type, h, today()) ?? [])
 }
 
 /** Names of the services that stream it in our region. */

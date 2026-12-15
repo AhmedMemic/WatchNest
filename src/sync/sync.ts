@@ -2,6 +2,7 @@
 import { liveQuery } from 'dexie'
 import { useSyncExternalStore } from 'react'
 import { db } from '../db/db'
+import type { FromClaude } from './firebase'
 import { clearState, connect, getState, type Session } from './engine'
 
 export type SyncProblem = 'denied' | 'notEnabled' | 'popup' | 'failed'
@@ -23,7 +24,7 @@ export const useSyncStatus = () =>
 
 type Firebase = typeof import('./firebase')
 let engine: Promise<Firebase> | null = null
-let session: Session | null = null
+let session: (Session & { uid: string }) | null = null
 /** Goes up with every sign-in or sign-out, so a slow older start cannot take over. */
 let turn = 0
 /** The Google window is open. */
@@ -80,10 +81,25 @@ async function begin(m: Firebase, uid: string, email: string | null) {
       error: (e) => { if (mine === turn) report(e) },
     })
     if (mine !== turn) return next.stop()
-    session = next
+    const unwatch = m.watchClaude(uid, (x) => void storeClaude(x), (e) => console.warn('picks', codeOf(e)))
+    session = { uid, poke: next.poke, stop: () => { next.stop(); unwatch() } }
   } catch (e) {
     if (mine === turn) report(e)
   }
+}
+
+/** The weekly job may run; undefined until the cloud has answered once. */
+export const WEEKLY = 'weeklyPicks'
+async function storeClaude({ picks, weekly }: FromClaude) {
+  await db.transaction('rw', db.picks, db.settings, async () => {
+    await db.picks.clear()
+    await db.picks.bulkPut(picks)
+    await db.settings.put({ key: WEEKLY, value: weekly })
+  })
+}
+
+export async function setWeekly(on: boolean) {
+  if (session) await (await load()).saveWeekly(session.uid, on)
 }
 
 function end() {

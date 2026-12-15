@@ -101,8 +101,9 @@ Rules (2026-12-15, in `src/logic/releases.ts`):
 
 ### Phase 5 — suggestions
 - [x] **For you** page: similar titles from TMDB/AniList without what I have, plan / seen it / not interested, "because you liked" rows (2026-12-15)
-- [ ] Weekly Claude job with on/off switch; each suggestion has a "why", plan / not interested
-- [ ] On-demand command on the PC ("something light, ~2h, tonight")
+- [x] Weekly Claude job (`.github/workflows/picks.yml`, Fridays) with on/off switch in Settings; each pick has a "why" in both languages
+- [ ] Secrets for it: `CLAUDE_CODE_OAUTH_TOKEN`, `TMDB_TOKEN`, `FIREBASE_SERVICE_ACCOUNT` in GitHub; tried for real
+- [x] On-demand on the PC: `npm run picks -- "something light, about 2 hours"`. With the key file `import/firebase-key.json` it also appears in the app for 3 days; without it, it only prints
 
 Rules for similar titles (in `src/logic/suggest.ts`):
 - Favourites (rated 4+) of each source count; with fewer than 15 of them, watched titles without a rating count a little too.
@@ -138,6 +139,7 @@ Title {
   addedAt: string; watchedAt?: string; lastCheckedAt?: string
 }
 Alert { id, titleId?, type: 'released'|'netflix'|'season'|'franchise'|'person'|'announced', data, createdAt, read }
-Suggestion { id, source, sourceId, reason, from: 'similar'|'claude', createdAt, dismissed }
+Recs { id, at, items }                      // TMDB/AniList recommendations per favourite, per device
+Picks { id: 'weekly'|'wish', at, wish?, items: { info, why: { en, bs } }[], past? }   // from Claude, in Firestore users/{uid}/claude
 Setting { key, value }     // the TMDB key is never synced or backed up
 ```
