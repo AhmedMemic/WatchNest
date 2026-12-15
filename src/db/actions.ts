@@ -17,11 +17,18 @@ export async function removeTmdbKey() {
   await db.settings.delete(TMDB_KEY)
 }
 
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const clock = () => ({ today: today(), now: new Date().toISOString() })
 
+/** Saves a title together with its outbox row, so a change can never miss the cloud. */
+async function save(title: Title) {
+  await db.titles.put(title)
+  await db.outbox.put({ id: title.id, at: title.updatedAt })
+}
+
 export async function setStatus(info: TitleInfo, status: Status) {
-  await db.transaction('rw', db.titles, async () => {
-    await db.titles.put(withStatus(info, status, await db.titles.get(info.id), clock()))
+  await db.transaction('rw', db.titles, db.outbox, async () => {
+    await save(withStatus(info, status, await db.titles.get(info.id), clock()))
   })
 }
 
@@ -29,14 +36,20 @@ export type TitleChange = Partial<Pick<Title, 'rating' | 'note' | 'mustWatch' | 
 
 /** `undefined` clears a field. */
 export async function changeTitle(id: string, change: TitleChange) {
-  await db.titles.update(id, { ...change, updatedAt: new Date().toISOString() })
+  await db.transaction('rw', db.titles, db.outbox, async () => {
+    const old = await db.titles.get(id)
+    if (old) await save({ ...old, ...change, updatedAt: clock().now })
+  })
 }
 
 export async function removeTitle(id: string) {
-  await db.titles.delete(id)
+  await db.transaction('rw', db.titles, db.outbox, async () => {
+    await db.titles.delete(id)
+    await db.outbox.put({ id, at: clock().now, deleted: true })
+  })
 }
 
-/** Stores fresh facts without counting as a change of mine. */
+/** Stores fresh facts without counting as a change of mine: every device loads them itself. */
 export async function refreshInfo(info: TitleInfo) {
   await db.transaction('rw', db.titles, async () => {
     const old = await db.titles.get(info.id)
@@ -54,9 +67,13 @@ export async function addFromSearch(info: TitleInfo, status: Status, key: string
 }
 
 export async function importBackup(titles: Title[]): Promise<number> {
-  return db.transaction('rw', db.titles, async () => {
+  return db.transaction('rw', db.titles, db.outbox, async () => {
     const rows = mergeTitles(await db.titles.toArray(), titles)
     await db.titles.bulkPut(rows)
+    // Opening a backup is a decision of now, so it also brings back titles removed after it was made.
+    const at = clock().now
+    const deleted = new Set((await db.outbox.toArray()).filter((o) => o.deleted).map((o) => o.id))
+    await db.outbox.bulkPut(rows.map((x) => ({ id: x.id, at: deleted.has(x.id) ? at : x.updatedAt })))
     return rows.length
   })
 }
@@ -64,7 +81,8 @@ export async function importBackup(titles: Title[]): Promise<number> {
 export interface ImportResult {
   added: number
   skipped: number
-  failed: number
+  /** Ids that could not be loaded. */
+  failed: string[]
 }
 
 /** Adds checklist marks. Titles already in the library are left alone, so it can be run again. */
@@ -73,20 +91,22 @@ export async function importMarks(
 ): Promise<ImportResult> {
   const have = new Set(await db.titles.toCollection().primaryKeys())
   const todo = marks.filter((m) => !have.has(m.id))
-  const result: ImportResult = { added: 0, skipped: marks.length - todo.length, failed: 0 }
+  const result: ImportResult = { added: 0, skipped: marks.length - todo.length, failed: [] }
   let done = 0
   const one = async (mark: Mark) => {
     try {
-      const { info } = await loadDetails(mark.id, key, { providers: false })
-      const added = await db.transaction('rw', db.titles, async () => {
+      const load = () => loadDetails(mark.id, key, { providers: false })
+      // one dropped connection among hundreds of requests should not lose a title
+      const { info } = await load().catch(() => wait(2000).then(load)).catch(() => wait(5000).then(load))
+      const added = await db.transaction('rw', db.titles, db.outbox, async () => {
         if (await db.titles.get(info.id)) return false
-        await db.titles.add({ ...withStatus(info, mark.status, undefined, clock()), ...(mark.rating && { rating: mark.rating }) })
+        await save({ ...withStatus(info, mark.status, undefined, clock()), ...(mark.rating && { rating: mark.rating }) })
         return true
       })
       if (added) result.added++
       else result.skipped++
     } catch {
-      result.failed++
+      result.failed.push(mark.id)
     }
     onProgress(++done, todo.length)
   }

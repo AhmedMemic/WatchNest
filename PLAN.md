@@ -64,7 +64,8 @@ Anime is left out of TMDB search results so nothing appears twice.
 - [x] Vite + React + TS + PWA skeleton, Noir tokens, bottom navigation, icons
 - [x] i18n (en/bs), Settings (language, TMDB key with a live check), TMDB/JustWatch/AniList credits
 - [x] Deploy workflow
-- [ ] First push, Pages switched on, installed on the phone
+- [x] First push, Pages switched on, live (2026-12-15)
+- [ ] Installed on the phone
 - [x] TMDB has Netflix data for BA (checked 2026-12-15: ~4,900 movies, ~3,500 series)
 
 ### Phase 1 — library (core)
@@ -77,13 +78,15 @@ Anime is left out of TMDB search results so nothing appears twice.
 ### Phase 2 — fast start
 - [x] Poster checklist of ~1,100 titles based on what I named (private claude.ai page, linked in Claude's project memory)
 - [x] Checklist import: "Copy for WatchNest" on the page → paste in Settings (loved = 5 stars)
-- [ ] Paste my marks on the phone (372 titles, 86 loved)
+- [x] Checklist imported on the PC (413 titles: 377 watched, of those 89 loved, 36 planned); sync brings it to the phone
 - [ ] Quick-add grid of popular titles
 - [ ] Import file made by Claude Code on the PC from a pasted list (file stays out of git)
 
 ### Phase 3 — sync
-- [ ] Firebase project (created by me), Google sign-in, Firestore rules for my account only
-- [ ] Two-way sync, reusing the `~/meals` sync code
+- [x] Firebase project `watchnest-112b5` created; site allowed for sign-in; database locked
+- [ ] Google sign-in switched on, Firestore rules for my account only (both in the Firebase console)
+- [x] Two-way sync: outbox on the device, newer change wins, tested with a fake cloud
+- [ ] Tried for real on PC + phone
 
 ### Phase 4 — releases and the Inbox
 - [ ] Daily check when the app opens: releases, Netflix BA, new seasons, franchises, directors/actors, announcements

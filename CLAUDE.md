@@ -6,7 +6,7 @@ a watched title is released, and get good suggestions based on the watch history
 Used mainly on an Android phone (installed to the home screen, ~390 px wide); built on the PC (WSL).
 Books may come later — keep the data model open for other media types, but don't build for them now.
 
-**Status:** Phase 1 (search, details, library, backup, checklist import) built. See `PLAN.md` for the plan, decisions and what is next.
+**Status:** Phases 1–3 (library, checklist import, Firebase sync) built. See `PLAN.md` for the plan, decisions and what is next.
 Repo: `git@github.com:AhmedMemic/WatchNest.git` (public). Live: https://ahmedmemic.github.io/WatchNest/
 Update `PLAN.md` (decisions, phase checkboxes) whenever a decision is made or a phase is done.
 
@@ -46,6 +46,10 @@ plain CSS with tokens + CSS Modules, Vitest. No new dependencies unless clearly 
 - **AniList:** one entry per season; `src/logic/anime.ts` joins them into one card (id = first season). Nested
   `relations` work two levels deep only: a third level comes back empty without an error.
 - Local TMDB token for scripts is in `.env.local` (git-ignored); personal data and scripts in `import/` (git-ignored).
+- **Sync** (`src/sync/`): `engine.ts` (no Firebase, tested with a fake cloud) + `firebase.ts` (lazy) + `sync.ts`.
+  Every user change of a title must also write its `outbox` row in the same transaction (`save()` in
+  `actions.ts`). Cloud: `users/{uid}/titles/{id}` = `{title: JSON|null, at, server}`; newer `at` wins.
+  Firestore rules (with my e-mail) live only in the Firebase console, never in the repo.
 - Logic stays pure in `src/logic/` with unit tests; all DB writes go through `src/db/actions.ts`.
 - **Dexie schema:** every change is a new `this.version(n)`; never edit an old version.
 - Dates are local `YYYY-MM-DD` strings; don't use `toISOString()` for days.
@@ -53,4 +57,5 @@ plain CSS with tokens + CSS Modules, Vitest. No new dependencies unless clearly 
 - Phone-first, tap targets ≥ 44 px, generous contrast and text size.
 - The TMDB key is never committed: it's entered once in the app's Settings (stored locally)
   and stored as a repo secret for Actions.
-- Always run `npm test && npm run build` before a commit. Commit/push only when asked.
+- Always run `npm test && npm run build` before a commit. Finished parts may be
+  committed and pushed to `main` without asking once tests and build pass (agreed 2026-12-15). Never force-push.

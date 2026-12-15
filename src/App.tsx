@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect } from 'react'
 import { HashRouter, Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
+import { startSync } from './sync/sync'
 import { BottomNav } from './components/BottomNav'
 import { HomePage } from './features/home/HomePage'
 import { LibraryPage } from './features/library/LibraryPage'
@@ -12,6 +13,7 @@ import { SettingsPage } from './features/settings/SettingsPage'
 
 export function App() {
   useEffect(() => {
+    void startSync()
     // ask the browser not to clear the library when storage runs low
     void navigator.storage?.persist?.().catch(() => false)
   }, [])

@@ -132,6 +132,20 @@ export const en = {
   'data.checklistFailed': 'Could not load: {n}. Import the same code again to retry them.',
   'data.keepOpen': 'Keep this page open until it finishes.',
   'data.needKey': 'Save your TMDB key first.',
+
+  'sync.title': 'Sync',
+  'sync.help': 'Keeps your library the same on every device and safe if you lose the phone. Only your Google account can open it.',
+  'sync.signIn': 'Sign in with Google',
+  'sync.signOut': 'Sign out',
+  'sync.connecting': 'Connecting…',
+  'sync.on': 'Synced as {email}',
+  'sync.waiting': 'Waiting to send: {n}',
+  'sync.offline': 'No connection. Your changes are safe here and will be sent later.',
+  'sync.denied': 'Firestore refused access. Check the rules in the Firebase console, and that this is the right Google account.',
+  'sync.notEnabled': 'Google sign-in is not switched on in the Firebase console yet.',
+  'sync.popup': 'The browser blocked the sign-in window. Allow pop-ups for this site and try again.',
+  'sync.failed': 'Sync stopped: {code}',
+  'sync.signOutHelp': 'Signing out keeps the library on this device.',
 } as const
 
 export type MessageKey = keyof typeof en

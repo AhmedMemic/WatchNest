@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Section } from '../../components/Page'
+import { titlePath } from '../../components/Poster'
 import { importBackup, importMarks, type ImportResult } from '../../db/actions'
 import { useTitles, useTmdbKey } from '../../db/queries'
 import { useT } from '../../i18n/I18nProvider'
@@ -78,7 +80,12 @@ function Checklist() {
         {busy && <p className={ui.muted}>{t('data.keepOpen')}</p>}
         {bad && <p className={ui.error}>{t('data.checklistBad')}</p>}
         {result && <p>{t('data.checklistDone', { a: result.added, s: result.skipped })}</p>}
-        {!!result?.failed && <p className={ui.error}>{t('data.checklistFailed', { n: result.failed })}</p>}
+        {!!result?.failed.length && (
+          <p className={ui.error}>
+            {t('data.checklistFailed', { n: result.failed.length })}{' '}
+            {result.failed.slice(0, 5).map((id) => <Link key={id} to={titlePath(id)} className={styles.failed}>{id}</Link>)}
+          </p>
+        )}
       </div>
     </>
   )

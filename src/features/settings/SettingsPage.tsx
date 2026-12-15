@@ -7,6 +7,7 @@ import { useT, type Lang } from '../../i18n/I18nProvider'
 import type { MessageKey } from '../../i18n/en'
 import tmdbLogo from '../../assets/tmdb.svg'
 import { MyData } from './MyData'
+import { SyncCard } from './SyncCard'
 import ui from '../../components/ui.module.css'
 import styles from './Settings.module.css'
 
@@ -30,6 +31,9 @@ export function SettingsPage() {
       </Section>
       <Section title={t('settings.tmdb')}>
         <TmdbKey />
+      </Section>
+      <Section title={t('sync.title')}>
+        <SyncCard />
       </Section>
       <MyData />
       <Section title={t('settings.about')}>

@@ -134,4 +134,18 @@ export const bs: Record<MessageKey, string> = {
   'data.checklistFailed': 'Nije učitano: {n}. Unesi isti kod ponovo da se pokuša opet.',
   'data.keepOpen': 'Ne zatvaraj stranicu dok se ne završi.',
   'data.needKey': 'Prvo sačuvaj TMDB ključ.',
+
+  'sync.title': 'Sinhronizacija',
+  'sync.help': 'Ista biblioteka na svakom uređaju, sigurna i ako izgubiš telefon. Može je otvoriti samo tvoj Google račun.',
+  'sync.signIn': 'Prijavi se putem Googlea',
+  'sync.signOut': 'Odjavi se',
+  'sync.connecting': 'Povezujem…',
+  'sync.on': 'Sinhronizovano: {email}',
+  'sync.waiting': 'Čeka na slanje: {n}',
+  'sync.offline': 'Nema veze. Promjene su sačuvane ovdje i bit će poslane kasnije.',
+  'sync.denied': 'Firestore je odbio pristup. Provjeri pravila u Firebase konzoli i da li je ovo pravi Google račun.',
+  'sync.notEnabled': 'Google prijava još nije uključena u Firebase konzoli.',
+  'sync.popup': 'Preglednik je blokirao prozor za prijavu. Dozvoli iskačuće prozore i pokušaj ponovo.',
+  'sync.failed': 'Sinhronizacija je stala: {code}',
+  'sync.signOutHelp': 'Nakon odjave biblioteka ostaje na ovom uređaju.',
 }
