@@ -1,0 +1,94 @@
+.page {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: calc(28px + env(safe-area-inset-top)) 20px calc(var(--nav-height) + env(safe-area-inset-bottom) + 24px);
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.titles {
+  flex: 1;
+  min-width: 0;
+}
+
+.eyebrow {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.title {
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.round {
+  flex-shrink: 0;
+  width: var(--tap);
+  height: var(--tap);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.round:hover {
+  color: var(--accent-hover);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sectionTitle {
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.empty {
+  padding: 18vh 12px 0;
+  text-align: center;
+  color: var(--muted);
+}
+
+.empty p {
+  margin: 8px auto 0;
+  max-width: 32ch;
+}
+
+.emptyTitle {
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.seeAll {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  margin: -12px 0;
+  font-size: 14px;
+  text-decoration: none;
+}

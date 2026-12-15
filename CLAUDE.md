@@ -1,0 +1,56 @@
+# WatchNest — personal movie, series & anime tracker
+
+Personal PWA for Ahmed (single user, fully private): log watched movies, series, anime and
+documentaries, keep a "planned" list, get in-app alerts when something planned or connected to
+a watched title is released, and get good suggestions based on the watch history.
+Used mainly on an Android phone (installed to the home screen, ~390 px wide); built on the PC (WSL).
+Books may come later — keep the data model open for other media types, but don't build for them now.
+
+**Status:** Phase 1 (search, details, library, backup, checklist import) built. See `PLAN.md` for the plan, decisions and what is next.
+Repo: `git@github.com:AhmedMemic/WatchNest.git` (public). Live: https://ahmedmemic.github.io/WatchNest/
+Update `PLAN.md` (decisions, phase checkboxes) whenever a decision is made or a phase is done.
+
+## Hard constraints
+- **No extra costs.** Everything runs on free tiers: GitHub Pages, GitHub Actions, TMDB free API,
+  AniList API, Firebase Spark. No paid API keys.
+- **The repo is public** (so are Pages and Action logs). Library data, ratings and suggestions never go
+  into the repo, the site or logs; only to Firestore.
+- **AI = the user's Claude subscription only**: headless Claude Code (`claude -p`) in a GitHub
+  Action with `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`), or Claude Code run locally.
+  Never an Anthropic API key, never an AI SDK in the app bundle (same pattern as `~/meals`).
+- **No push/email notifications.** Alerts live on an in-app "Inbox" page only.
+- **Bilingual UI: English (default) + Bosnian**; titles in English (Latin script, č ć š ž đ), same i18n pattern as `~/workout`.
+- Data sources: **AniList** for anime (GraphQL, no key, limit 30 requests/min), **TMDB API** for the rest
+  (free, non-commercial). TMDB: must show TMDB attribution + logo and
+  "This product uses the TMDB API but is not endorsed or certified by TMDB". Streaming
+  availability ("where to watch") comes from JustWatch via TMDB and must be credited to JustWatch.
+- Region for releases/streaming: **BA** (Bosnia and Herzegovina). User has Netflix.
+
+## Sister projects (reuse their patterns)
+- `~/meals` — Vite + React + TS PWA on GitHub Pages, Dexie, GitHub Action running headless
+  Claude Code on the subscription (`scripts/fetch-deals.ts`), optional Firebase.
+- `~/workout` — same stack, bilingual `en`/`bs` i18n (`bs` typed against `en` keys), design tokens.
+- **Shared origin:** all apps live on `https://ahmedmemic.github.io`, so this app must use its own
+  IndexedDB name `watchnest`, Vite `base: '/WatchNest/'` (case-sensitive), PWA `start_url`/`scope`/`id` =
+  `/WatchNest/`, and localStorage keys prefixed `watchnest:`. Never touch `meals` / `corner` databases.
+
+## Stack
+Vite + React + TypeScript (strict), react-router-dom with **HashRouter**, vite-plugin-pwa,
+Dexie + dexie-react-hooks, self-hosted fonts via @fontsource (latin + latin-ext),
+plain CSS with tokens + CSS Modules, Vitest. No new dependencies unless clearly worth it.
+
+## Conventions
+- Node 24 through nvm (`.nvmrc`); non-interactive shells need
+  `export PATH=~/.nvm/versions/node/v24.14.0/bin:$PATH`.
+- Design is **Noir** (`src/styles/tokens.css`): use the tokens, no hard-coded colours.
+- **AniList:** one entry per season; `src/logic/anime.ts` joins them into one card (id = first season). Nested
+  `relations` work two levels deep only: a third level comes back empty without an error.
+- Local TMDB token for scripts is in `.env.local` (git-ignored); personal data and scripts in `import/` (git-ignored).
+- Logic stays pure in `src/logic/` with unit tests; all DB writes go through `src/db/actions.ts`.
+- **Dexie schema:** every change is a new `this.version(n)`; never edit an old version.
+- Dates are local `YYYY-MM-DD` strings; don't use `toISOString()` for days.
+- All UI text in i18n files, never hard-coded. Missing `bs` key must fail `tsc`.
+- Phone-first, tap targets ≥ 44 px, generous contrast and text size.
+- The TMDB key is never committed: it's entered once in the app's Settings (stored locally)
+  and stored as a repo secret for Actions.
+- Always run `npm test && npm run build` before a commit. Commit/push only when asked.

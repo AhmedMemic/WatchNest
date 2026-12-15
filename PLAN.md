@@ -1,0 +1,128 @@
+# WatchNest — plan
+
+Living document. Decisions are marked ✅, proposals waiting for a yes/no are marked ❓.
+
+## 1. Goal
+A private phone app where I can:
+1. see an overview of everything I've watched (movies, series, anime, documentaries) with my rating,
+2. keep a list of what I plan to watch,
+3. get told (inside the app) when something I planned, or something connected to what I watched
+   (sequel, new season, same franchise/director), is **released to the world** (streaming/digital,
+   not only cinema),
+4. find movies I'll like more easily, based on my history (TMDB recommendations + Claude).
+
+## 2. Decisions
+- ✅ Name **WatchNest**, repo `AhmedMemic/WatchNest` (public), live at `https://ahmedmemic.github.io/WatchNest/`.
+- ✅ Design **A · Noir**: near-black, amber accent, Playfair Display headings, Inter text.
+- ✅ Single user, fully private. Mostly used on the phone; built on the PC.
+- ✅ Media: movies, series, anime, documentaries. Books maybe later (not now).
+- ✅ Series are marked watched as a whole (no episode tracking). The number of seasons watched is
+  stored, shown and editable ("watched S1–S4"), and drives new-season alerts.
+- ✅ "Released" = first digital/streaming release anywhere in the world, not cinema-only.
+  "Now on Netflix BA" is a separate alert.
+- ✅ Connected alerts, all of them: next part of a franchise, new season, new movie from highly
+  rated directors and actors, and *announcements* as well as releases.
+- ✅ No push/email notifications → in-app **Inbox** page.
+- ✅ **Anime comes from AniList from the start** (free, no key, works from the browser, checked
+  2026-12-15); everything else from TMDB.
+- ✅ Rating: whole stars, 1–5. Rewatches not tracked. Stats: light overview only.
+- ✅ Planned titles can be flagged **must watch**.
+- ✅ Fast start: I write down some titles I liked → get a list of similar/related ones → tick what
+  I've watched. Plus a Quick-add grid, plus adding by hand as I remember things.
+- ✅ Data on the phone, synced to **Firebase** (free Spark plan). Also the backup and what the AI reads.
+- ✅ AI on my Claude subscription: **both** weekly automatic (with an on/off switch in Settings)
+  and on demand from the PC.
+- ✅ English by default, Bosnian available. Titles in English.
+- ✅ Free hosting only. Claude writes all code. Offline works through the PWA.
+- ✅ Extra ideas go to "Later" below; build only what's needed now.
+
+## 3. Architecture
+
+```
+ Phone (PWA on GitHub Pages)
+ ├─ React app ── Dexie (IndexedDB "watchnest")
+ ├─ TMDB API (key entered once in Settings) + AniList API (no key)
+ └─ syncs library ⇄ Firebase Firestore (own project, only my Google account) ─┐
+ GitHub Actions (free)                                                        │
+ ├─ deploy on push to main                                                    │
+ └─ weekly suggestions (if switched on): reads library, headless Claude Code ─┤
+    on my subscription ranks TMDB/AniList candidates, writes results back     │
+ PC: the same suggestion script run locally with an extra wish ───────────────┘
+```
+
+**The repo is public, and so are its files, the Pages site and Action logs.** Library data,
+ratings and suggestions go only to Firestore. The job never prints titles and never publishes them.
+
+**Anime as one card.** AniList has a separate entry for every season. WatchNest follows the
+prequel/sequel links and shows one card per anime with a season count, like a normal series.
+Anime is left out of TMDB search results so nothing appears twice.
+
+## 4. Phases
+
+### Phase 0 — setup
+- [x] Choose design
+- [x] Vite + React + TS + PWA skeleton, Noir tokens, bottom navigation, icons
+- [x] i18n (en/bs), Settings (language, TMDB key with a live check), TMDB/JustWatch/AniList credits
+- [x] Deploy workflow
+- [ ] First push, Pages switched on, installed on the phone
+- [x] TMDB has Netflix data for BA (checked 2026-12-15: ~4,900 movies, ~3,500 series)
+
+### Phase 1 — library (core)
+- [x] Search: TMDB (movies, series, documentaries) + AniList (anime) in one box
+- [x] Details page: poster, year, length/seasons, genres, overview, cast, director, where to watch in BA
+- [x] Statuses: **Planned · Watching · Watched · Dropped**, must-watch flag, stars, seasons watched, short note
+- [x] Library page: tabs per status, filter by type, sort (date, rating, title)
+- [x] Backup: export/import JSON (without the TMDB key)
+
+### Phase 2 — fast start
+- [x] Poster checklist of ~1,100 titles based on what I named (private claude.ai page, linked in Claude's project memory)
+- [x] Checklist import: "Copy for WatchNest" on the page → paste in Settings (loved = 5 stars)
+- [ ] Paste my marks on the phone (372 titles, 86 loved)
+- [ ] Quick-add grid of popular titles
+- [ ] Import file made by Claude Code on the PC from a pasted list (file stays out of git)
+
+### Phase 3 — sync
+- [ ] Firebase project (created by me), Google sign-in, Firestore rules for my account only
+- [ ] Two-way sync, reusing the `~/meals` sync code
+
+### Phase 4 — releases and the Inbox
+- [ ] Daily check when the app opens: releases, Netflix BA, new seasons, franchises, directors/actors, announcements
+- [ ] "Planned · available now" and "Coming soon" on Home
+- [ ] **Inbox** with unread count, **Upcoming** timeline, Home filled with real data
+
+### Phase 5 — suggestions
+- [ ] "Because you liked X" from TMDB/AniList recommendations, without what I've seen
+- [ ] Weekly Claude job with on/off switch; each suggestion has a "why", plan / not interested
+- [ ] On-demand command on the PC ("something light, ~2h, tonight")
+
+### Later (written down so they aren't lost)
+- Custom lists and tags
+- "Pick something for me" (random from planned, by type and length)
+- Filter: on Netflix BA now
+- Trailers
+- Half stars
+- Bosnian titles
+- Light stats and a yearly recap
+- Books
+
+## 5. Data model (draft, finalised in Phase 1)
+```ts
+type Source = 'tmdb-movie' | 'tmdb-tv' | 'anilist'
+type MediaKind = 'movie' | 'series' | 'anime' | 'documentary'
+type Status = 'planned' | 'watching' | 'watched' | 'dropped'
+
+Title {
+  id: string               // "tmdb-movie:603" | "tmdb-tv:1399" | "anilist:16498" (first season)
+  source: Source; sourceId: number; kind: MediaKind
+  title: string; year?: number; poster?: string; genres: string[]; runtime?: number
+  seasonsWatched?: number; seasonsReleased?: number
+  seasonIds?: number[]     // anime: AniList ids of all seasons on this card
+  collectionId?: number    // TMDB franchise
+  people?: { id: number; name: string; job: 'director' | 'actor' }[]
+  status: Status; mustWatch?: boolean; rating?: 1|2|3|4|5; note?: string
+  addedAt: string; watchedAt?: string; lastCheckedAt?: string
+}
+Alert { id, titleId?, type: 'released'|'netflix'|'season'|'franchise'|'person'|'announced', data, createdAt, read }
+Suggestion { id, source, sourceId, reason, from: 'similar'|'claude', createdAt, dismissed }
+Setting { key, value }     // the TMDB key is never synced or backed up
+```

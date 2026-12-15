@@ -1,0 +1,188 @@
+import type { Person, TitleInfo } from '../types'
+import { isSeries, onePerShow, seasonsOf, type AnimeNode } from '../logic/anime'
+import type { Details } from './tmdb'
+
+const URL_ = 'https://graphql.anilist.co'
+
+interface FuzzyDate {
+  year: number | null
+  month: number | null
+  day: number | null
+}
+interface Media {
+  id: number
+  type: string
+  format: string | null
+  status: string | null
+  startDate: FuzzyDate
+  title: { english: string | null; romaji: string | null }
+  relations?: { edges: { relationType: string; node: Media }[] }
+}
+interface FullMedia extends Media {
+  coverImage: { large: string | null }
+  genres: string[]
+  duration: number | null
+  description: string | null
+  staff: { edges: { role: string; node: { id: number; name: { full: string } } }[] }
+  externalLinks: { site: string; url: string | null; type: string | null }[]
+}
+
+const NODE = 'id type format status startDate{year month day} title{english romaji}'
+// Two levels at most: AniList answers a third level with empty lists and no error.
+const relations = (inner: string) => `relations{edges{relationType(version:2) node{${NODE} ${inner}}}}`
+const FULL =
+  'coverImage{large} genres duration description(asHtml:false) staff(sort:RELEVANCE,perPage:20){edges{role node{id name{full}}}} externalLinks{site url type}'
+
+// AniList allows 30 requests a minute: at most 25 of ours in any minute.
+const LIMIT = 25
+const recent: number[] = []
+async function turn() {
+  for (;;) {
+    const now = Date.now()
+    while (recent.length && now - recent[0] > 60_000) recent.shift()
+    if (recent.length < LIMIT) {
+      recent.push(now)
+      return
+    }
+    await new Promise((r) => setTimeout(r, 60_100 - (now - recent[0])))
+  }
+}
+
+async function ask<T>(query: string, variables: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    await turn()
+    const res = await fetch(URL_, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({ query, variables }),
+      signal,
+    })
+    if (res.ok) return ((await res.json()) as { data: T }).data
+    if (res.status !== 429 || attempt === 2) throw new Error(`AniList ${res.status}`)
+    await new Promise((r) => setTimeout(r, (Number(res.headers.get('retry-after')) || 30) * 1000))
+  }
+}
+
+const dateKey = (d: FuzzyDate) =>
+  `${d.year ?? 9999}-${String(d.month ?? 99).padStart(2, '0')}-${String(d.day ?? 99).padStart(2, '0')}`
+const nameOf = (m: Media) => m.title.english ?? m.title.romaji ?? '?'
+
+/** Adds an entry and everything nested in it. Entries without a relations list stay "open". */
+export function collect(m: Media, nodes: Map<number, AnimeNode>, open: Set<number>) {
+  const links = (m.relations?.edges ?? [])
+    .filter((e) => e.node.type === 'ANIME' && (e.relationType === 'SEQUEL' || e.relationType === 'PREQUEL'))
+    .map((e) => e.node)
+  if (m.relations) {
+    nodes.set(m.id, { id: m.id, format: m.format, status: m.status, start: dateKey(m.startDate), links: links.map((n) => n.id) })
+    open.delete(m.id)
+  } else if (!nodes.has(m.id)) {
+    nodes.set(m.id, { id: m.id, format: m.format, status: m.status, start: dateKey(m.startDate), links: [] })
+    open.add(m.id)
+  }
+  for (const n of links) collect(n, nodes, open)
+}
+
+const toInfo = (m: FullMedia, rootId: number, seasons: AnimeNode[]): TitleInfo => ({
+  id: `anilist:${rootId}`,
+  source: 'anilist',
+  sourceId: rootId,
+  kind: 'anime',
+  title: nameOf(m),
+  year: m.startDate.year ?? undefined,
+  poster: m.coverImage.large ?? undefined,
+  genres: m.genres,
+  runtime: m.duration ?? undefined,
+  ...(isSeries(m.format) && {
+    seasonsReleased: seasons.filter((s) => s.status === 'FINISHED' || s.status === 'RELEASING').length,
+    seasonIds: seasons.map((s) => s.id),
+  }),
+  people: m.staff.edges
+    .filter((e) => /^(Chief )?Director$/.test(e.role))
+    .map((e): Person => ({ id: e.node.id, name: e.node.name.full, job: 'director' })),
+})
+
+export async function searchAnime(search: string, signal?: AbortSignal): Promise<TitleInfo[]> {
+  const q = `query($s:String){Page(perPage:20){media(search:$s,type:ANIME,isAdult:false,format_not_in:[MUSIC]){${NODE} ${FULL} ${relations(relations(''))}}}}`
+  const { Page } = await ask<{ Page: { media: FullMedia[] } }>(q, { s: search }, signal)
+  const nodes = new Map<number, AnimeNode>()
+  for (const m of Page.media) collect(m, nodes, new Set())
+  const byId = new Map(Page.media.map((m) => [m.id, m]))
+  // The season count is only certain after opening the title, so it is left out here.
+  return onePerShow(Page.media.map((m) => m.id), nodes).map((id) => ({
+    ...toInfo(byId.get(id)!, id, []), seasonsReleased: undefined, seasonIds: undefined,
+  }))
+}
+
+export interface AnimeDetails extends Details {
+  names: string[]
+  isMovie: boolean
+}
+
+const KEEP_MS = 30 * 60_000
+const cache = new Map<number, { at: number; details: Promise<AnimeDetails> }>()
+
+/** Details for the whole show, whichever season's id is given. Kept for half an hour: each costs
+ *  several of the 30 requests a minute, and opening a later season asks for the first one next. */
+export function animeDetails(id: number): Promise<AnimeDetails> {
+  const hit = cache.get(id)
+  if (hit && Date.now() - hit.at < KEEP_MS) return hit.details
+  const entry = { at: Date.now(), details: loadAnime(id) }
+  cache.set(id, entry)
+  entry.details.then(
+    (d) => { for (const s of d.info.seasonIds ?? []) cache.set(s, entry) },
+    () => cache.delete(id),
+  )
+  return entry.details
+}
+
+async function loadAnime(id: number): Promise<AnimeDetails> {
+  const q = `query($ids:[Int]){Page(perPage:50){media(id_in:$ids,type:ANIME){${NODE} ${FULL} ${relations(relations(''))}}}}`
+  const full = new Map<number, FullMedia>()
+  const nodes = new Map<number, AnimeNode>()
+  const open = new Set<number>()
+  let wanted = [id]
+  // Each round reaches two links further.
+  for (let round = 0; round < 10 && wanted.length; round++) {
+    const { Page } = await ask<{ Page: { media: FullMedia[] } }>(q, { ids: wanted.slice(0, 50) })
+    for (const m of Page.media) {
+      full.set(m.id, m)
+      collect(m, nodes, open)
+    }
+    if (!nodes.has(id)) throw new Error('AniList 404')
+    if (!isSeries(nodes.get(id)!.format)) break
+    wanted = [...reachable(id, nodes)].filter((i) => open.has(i) && !full.has(i))
+  }
+  const seasons = seasonsOf(id, nodes)
+  const root = seasons[0].id
+  if (!full.has(root)) {
+    const { Page } = await ask<{ Page: { media: FullMedia[] } }>(q, { ids: [root] })
+    if (!Page.media[0]) throw new Error('AniList 404')
+    full.set(root, Page.media[0])
+  }
+  const m = full.get(root)!
+  const links = m.externalLinks.filter((l) => l.type === 'STREAMING' && l.url)
+  return {
+    info: toInfo(m, root, seasons),
+    overview: plainText(m.description),
+    watchOn: [...new Map(links.map((l) => [l.site, { name: l.site, url: l.url! }])).values()],
+    watchScope: 'world',
+    names: [m.title.english, m.title.romaji].filter((n): n is string => !!n),
+    isMovie: m.format === 'MOVIE',
+  }
+}
+
+/** Everything of the same show, including the movies and specials that connect seasons. */
+function reachable(id: number, nodes: Map<number, AnimeNode>): Set<number> {
+  const all = new Map([...nodes].map(([k, n]) => [k, { ...n, format: 'TV' }]))
+  return new Set(seasonsOf(id, all).map((n) => n.id))
+}
+
+export function plainText(html: string | null): string | undefined {
+  const text = (html ?? '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&quot;/g, '"').replace(/&#0?39;|&rsquo;/g, "'").replace(/&amp;/g, '&')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+  return text || undefined
+}

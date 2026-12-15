@@ -1,0 +1,10 @@
+node_modules
+dist
+dev-dist
+*.local
+.env*
+.DS_Store
+
+# personal data (repo is public)
+watchnest-backup-*
+import/

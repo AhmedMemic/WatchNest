@@ -1,0 +1,195 @@
+import type { MediaKind, Person, TitleInfo } from '../types'
+import { today } from '../logic/dates'
+
+const BASE = 'https://api.themoviedb.org/3'
+export const REGION = 'BA'
+export const NETFLIX_ID = 8
+const DOCUMENTARY = 99
+const ANIMATION = 16
+
+/** TMDB has a short v3 key (query parameter) and a long v4 token (Bearer header). Both work. */
+export function tmdbRequest(path: string, key: string, params: Record<string, string> = {}) {
+  const url = new URL(BASE + path)
+  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v)
+  const headers: Record<string, string> = { accept: 'application/json' }
+  if (key.startsWith('eyJ')) headers.authorization = `Bearer ${key}`
+  else url.searchParams.set('api_key', key)
+  return { url: url.toString(), headers }
+}
+
+async function get<T>(path: string, key: string, params?: Record<string, string>, signal?: AbortSignal): Promise<T> {
+  const { url, headers } = tmdbRequest(path, key, params)
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(url, { headers, signal })
+    if (res.ok) return (await res.json()) as T
+    if (res.status !== 429 || attempt === 3) throw new Error(`TMDB ${res.status}`)
+    await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)))
+  }
+}
+
+export type KeyCheck = 'ok' | 'invalid' | 'offline'
+
+export async function checkKey(key: string): Promise<KeyCheck> {
+  const { url, headers } = tmdbRequest('/configuration', key)
+  try {
+    const res = await fetch(url, { headers })
+    if (res.ok) return 'ok'
+    return res.status === 401 ? 'invalid' : 'offline'
+  } catch {
+    return 'offline'
+  }
+}
+
+/** Does TMDB (JustWatch) know Netflix in our region? null = could not check. */
+export async function hasNetflix(key: string): Promise<boolean | null> {
+  try {
+    const data = await get<{ results?: { provider_id: number }[] }>('/watch/providers/movie', key, { watch_region: REGION })
+    return (data.results ?? []).some((p) => p.provider_id === NETFLIX_ID)
+  } catch {
+    return null
+  }
+}
+
+interface SearchHit {
+  id: number
+  media_type?: string
+  title?: string
+  name?: string
+  release_date?: string
+  first_air_date?: string
+  poster_path?: string | null
+  genre_ids?: number[]
+  original_language?: string
+}
+
+const poster = (path?: string | null) => (path ? `https://image.tmdb.org/t/p/w342${path}` : undefined)
+const yearOf = (date?: string | null) => (date ? Number(date.slice(0, 4)) : undefined)
+const kindOf = (type: 'movie' | 'tv', genres: number[]): MediaKind =>
+  genres.includes(DOCUMENTARY) ? 'documentary' : type === 'tv' ? 'series' : 'movie'
+/** Anime comes from AniList, so it must not show up twice. */
+const isAnime = (language: string | undefined, genres: number[]) => language === 'ja' && genres.includes(ANIMATION)
+
+export async function searchTmdb(query: string, key: string, signal?: AbortSignal): Promise<TitleInfo[]> {
+  const data = await get<{ results: SearchHit[] }>('/search/multi', key, { query, language: 'en-US' }, signal)
+  const out: TitleInfo[] = []
+  for (const h of data.results) {
+    const type = h.media_type
+    if (type !== 'movie' && type !== 'tv') continue
+    const genres = h.genre_ids ?? []
+    if (isAnime(h.original_language, genres)) continue
+    const source = type === 'movie' ? 'tmdb-movie' : 'tmdb-tv'
+    out.push({
+      id: `${source}:${h.id}`,
+      source,
+      sourceId: h.id,
+      kind: kindOf(type, genres),
+      title: h.title ?? h.name ?? '?',
+      year: yearOf(h.release_date ?? h.first_air_date),
+      poster: poster(h.poster_path),
+      genres: [],
+    })
+  }
+  return out
+}
+
+export interface WatchOn {
+  name: string
+  url?: string
+}
+
+export interface Details {
+  info: TitleInfo
+  overview?: string
+  watchOn: WatchOn[]
+  /** 'region': what is offered in BA. 'world': links that may not work here. */
+  watchScope: 'region' | 'world'
+}
+
+interface Providers {
+  results?: Record<string, { link?: string; flatrate?: Provider[]; free?: Provider[]; ads?: Provider[] }>
+}
+interface Provider {
+  provider_id: number
+  provider_name: string
+}
+
+export function providersIn(data: Providers | undefined, region = REGION): WatchOn[] {
+  const here = data?.results?.[region]
+  if (!here) return []
+  const all = [...(here.flatrate ?? []), ...(here.free ?? []), ...(here.ads ?? [])]
+  return [...new Map(all.map((p) => [p.provider_id, { name: p.provider_name, url: here.link }])).values()]
+}
+
+interface Credit {
+  id: number
+  name: string
+  job?: string
+}
+interface Raw extends SearchHit {
+  overview?: string
+  genres: { id: number; name: string }[]
+  runtime?: number | null
+  episode_run_time?: number[]
+  belongs_to_collection?: { id: number } | null
+  credits?: { cast: Credit[]; crew: Credit[] }
+  aggregate_credits?: { cast: Credit[] }
+  created_by?: Credit[]
+  seasons?: { season_number: number; air_date?: string | null }[]
+  'watch/providers'?: Providers
+}
+
+/** Specials (season 0) and seasons that are only announced don't count. */
+export const releasedSeasons = (seasons: Raw['seasons'], day: string) =>
+  (seasons ?? []).filter((s) => s.season_number > 0 && !!s.air_date && s.air_date <= day).length
+
+export function toDetails(type: 'movie' | 'tv', d: Raw, day: string): Details {
+  const source = type === 'movie' ? 'tmdb-movie' : 'tmdb-tv'
+  const as = (job: Person['job']) => (c: Credit): Person => ({ id: c.id, name: c.name, job })
+  const cast = (d.credits ?? d.aggregate_credits)?.cast ?? []
+  const people = [
+    ...(d.credits?.crew ?? []).filter((c) => c.job === 'Director').map(as('director')),
+    ...(d.created_by ?? []).map(as('creator')),
+    ...cast.slice(0, 6).map(as('actor')),
+  ]
+  return {
+    info: {
+      id: `${source}:${d.id}`,
+      source,
+      sourceId: d.id,
+      kind: kindOf(type, d.genres.map((g) => g.id)),
+      title: d.title ?? d.name ?? '?',
+      year: yearOf(d.release_date ?? d.first_air_date),
+      poster: poster(d.poster_path),
+      genres: d.genres.map((g) => g.name),
+      runtime: d.runtime || d.episode_run_time?.[0] || undefined,
+      seasonsReleased: type === 'tv' ? releasedSeasons(d.seasons, day) : undefined,
+      collectionId: d.belongs_to_collection?.id,
+      people,
+    },
+    overview: d.overview || undefined,
+    watchOn: providersIn(d['watch/providers']),
+    watchScope: 'region',
+  }
+}
+
+export async function tmdbDetails(type: 'movie' | 'tv', id: number, key: string, signal?: AbortSignal): Promise<Details> {
+  const append = `${type === 'movie' ? 'credits' : 'aggregate_credits'},watch/providers`
+  const raw = await get<Raw>(`/${type}/${id}`, key, { language: 'en-US', append_to_response: append }, signal)
+  return toDetails(type, raw, today())
+}
+
+/** Where an AniList title can be watched in our region, found through its TMDB twin. null = no twin. */
+export async function animeProviders(
+  names: string[], year: number | undefined, isMovie: boolean, key: string, signal?: AbortSignal,
+): Promise<WatchOn[] | null> {
+  const type = isMovie ? 'movie' : 'tv'
+  for (const query of names) {
+    const { results } = await get<{ results: SearchHit[] }>(`/search/${type}`, key, { query }, signal)
+    const twin = results.find((h) => {
+      const y = yearOf(h.release_date ?? h.first_air_date)
+      return isAnime(h.original_language, h.genre_ids ?? []) && (!year || !y || Math.abs(y - year) <= 1)
+    })
+    if (twin) return providersIn(await get<Providers>(`/${type}/${twin.id}/watch/providers`, key, {}, signal))
+  }
+  return null
+}

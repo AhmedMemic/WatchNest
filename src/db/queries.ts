@@ -1,0 +1,23 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from './db'
+import { TMDB_KEY } from './actions'
+
+export async function getTmdbKey(): Promise<string | null> {
+  const row = await db.settings.get(TMDB_KEY)
+  return typeof row?.value === 'string' && row.value ? row.value : null
+}
+
+/** undefined while loading, null when no key is saved. */
+export function useTmdbKey() {
+  return useLiveQuery(getTmdbKey, [])
+}
+
+/** undefined while loading. */
+export function useTitles() {
+  return useLiveQuery(() => db.titles.toArray(), [])
+}
+
+/** undefined while loading, null when not in the library. */
+export function useTitle(id: string) {
+  return useLiveQuery(async () => (await db.titles.get(id)) ?? null, [id])
+}

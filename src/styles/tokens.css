@@ -1,0 +1,23 @@
+/* Noir: chosen design (proposal A) */
+:root {
+  color-scheme: dark;
+  --bg: #0b0b0c;
+  --surface: #17171a;
+  --border: #2a2a2e;
+  --line: #1f1f23;
+  --field-border: #6f6f78;
+  --text: #f2efea;
+  --muted: #a8a39b;
+  --accent: #e8b04b;
+  --accent-hover: #f5cb7a;
+  --on-accent: #0b0b0c;
+  --danger: #ff7b72;
+
+  --font-body: 'Inter', system-ui, sans-serif;
+  --font-display: 'Playfair Display', Georgia, serif;
+
+  --radius-sm: 10px;
+  --radius: 14px;
+  --nav-height: 72px;
+  --tap: 44px;
+}
