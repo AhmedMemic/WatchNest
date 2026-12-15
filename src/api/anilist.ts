@@ -36,30 +36,43 @@ const FULL =
 // AniList allows 30 requests a minute: at most 25 of ours in any minute.
 const LIMIT = 25
 const recent: number[] = []
+/** AniList asked us to wait until then (ms). */
+let blockedUntil = 0
+
 async function turn() {
   for (;;) {
     const now = Date.now()
     while (recent.length && now - recent[0] > 60_000) recent.shift()
-    if (recent.length < LIMIT) {
+    const pause = Math.max(blockedUntil - now, recent.length < LIMIT ? 0 : 60_100 - (now - recent[0]))
+    if (pause <= 0) {
       recent.push(now)
       return
     }
-    await new Promise((r) => setTimeout(r, 60_100 - (now - recent[0])))
+    await new Promise((r) => setTimeout(r, pause))
   }
 }
 
 async function ask<T>(query: string, variables: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     await turn()
-    const res = await fetch(URL_, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify({ query, variables }),
-      signal,
-    })
+    let res: Response
+    try {
+      res = await fetch(URL_, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ query, variables }),
+        signal,
+      })
+    } catch (e) {
+      // Over the limit AniList answers "wait 60 s" without CORS headers, which a browser
+      // reports as a failed connection. Searches (with a signal) don't wait that long.
+      if (signal || !navigator.onLine || attempt === 1) throw e
+      blockedUntil = Date.now() + 61_000
+      continue
+    }
     if (res.ok) return ((await res.json()) as { data: T }).data
     if (res.status !== 429 || attempt === 2) throw new Error(`AniList ${res.status}`)
-    await new Promise((r) => setTimeout(r, (Number(res.headers.get('retry-after')) || 30) * 1000))
+    blockedUntil = Date.now() + (Number(res.headers.get('retry-after')) || 30) * 1000
   }
 }
 
@@ -80,6 +93,38 @@ export function collect(m: Media, nodes: Map<number, AnimeNode>, open: Set<numbe
     open.add(m.id)
   }
   for (const n of links) collect(n, nodes, open)
+}
+
+export interface AnimeStatus extends AnimeNode {
+  info: TitleInfo
+}
+
+/** Status of many entries and of everything linked to them, 50 per request. */
+export async function animeStatus(ids: number[]): Promise<Map<number, AnimeStatus>> {
+  const brief = `${NODE} coverImage{large}`
+  const q = `query($ids:[Int]){Page(perPage:50){media(id_in:$ids,type:ANIME){${brief} relations{edges{relationType(version:2) node{${brief}}}}}}}`
+  type M = Media & Pick<FullMedia, 'coverImage'>
+  const out = new Map<number, AnimeStatus>()
+  const add = (m: M, links: number[]) => {
+    const kept = out.get(m.id)
+    if (kept && !links.length) return
+    out.set(m.id, {
+      id: m.id, format: m.format, status: m.status, start: dateKey(m.startDate), links,
+      info: {
+        id: `anilist:${m.id}`, source: 'anilist', sourceId: m.id, kind: 'anime', title: nameOf(m),
+        year: m.startDate.year ?? undefined, poster: m.coverImage.large ?? undefined, genres: [],
+      },
+    })
+  }
+  for (let i = 0; i < ids.length; i += 50) {
+    const { Page } = await ask<{ Page: { media: M[] } }>(q, { ids: ids.slice(i, i + 50) })
+    for (const m of Page.media) {
+      const next = (m.relations?.edges ?? []).filter((e) => e.node.type === 'ANIME' && e.relationType === 'SEQUEL').map((e) => e.node as M)
+      for (const n of next) add(n, [])
+      add(m, next.map((n) => n.id))
+    }
+  }
+  return out
 }
 
 const toInfo = (m: FullMedia, rootId: number, seasons: AnimeNode[]): TitleInfo => ({

@@ -7,6 +7,7 @@ import { useTitles, useTmdbKey } from '../../db/queries'
 import { useT } from '../../i18n/I18nProvider'
 import { makeBackup, parseBackup } from '../../logic/backup'
 import { parseChecklist } from '../../logic/checklist'
+import { checkIfDue } from '../../releases/check'
 import { today } from '../../logic/dates'
 import type { Title } from '../../types'
 import ui from '../../components/ui.module.css'
@@ -63,6 +64,7 @@ function Checklist() {
     setProgress(undefined)
     if (!marks.length || !key) return
     setResult(await importMarks(marks, key, (done, total) => setProgress({ done, total })))
+    void checkIfDue(true)
   }
 
   return (

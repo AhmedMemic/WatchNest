@@ -21,3 +21,8 @@ export function useTitles() {
 export function useTitle(id: string) {
   return useLiveQuery(async () => (await db.titles.get(id)) ?? null, [id])
 }
+
+export const useAlerts = () => useLiveQuery(() => db.alerts.orderBy('createdAt').reverse().toArray(), [])
+export const useUnread = () => useLiveQuery(() => db.alerts.where('read').equals(0).count(), []) ?? 0
+export const useUpcoming = () => useLiveQuery(() => db.upcoming.toArray(), [])
+export const useFacts = () => useLiveQuery(async () => new Map((await db.facts.toArray()).map((f) => [f.id, f])), [])

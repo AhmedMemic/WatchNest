@@ -89,9 +89,15 @@ Anime is left out of TMDB search results so nothing appears twice.
 - [ ] Tried for real on PC + phone
 
 ### Phase 4 — releases and the Inbox
-- [ ] Daily check when the app opens: releases, Netflix BA, new seasons, franchises, directors/actors, announcements
-- [ ] "Planned · available now" and "Coming soon" on Home
-- [ ] **Inbox** with unread count, **Upcoming** timeline, Home filled with real data
+- [x] Daily check when the app opens: releases, Netflix BA, new seasons, franchises, directors/actors, announcements
+- [x] "Planned · available now" and "Coming soon" on Home
+- [x] **Inbox** with unread count, **Upcoming** timeline, Home filled with real data
+
+Rules (2026-12-15, in `src/logic/releases.ts`):
+- Available = first digital/disc/TV date anywhere has passed (confirmed by a service while the film is under 60 days old), or a service in BA has it.
+- First look at a title, franchise or person is quiet: what is already announced goes to Upcoming, only later changes go to the Inbox. Connected films that came out in the last 90 days are shown once.
+- Followed: franchises of watched titles (not rated 1-2); directors of 2+ titles rated 4+; main actors in 3+ different franchises rated 4+.
+- The check runs in the app (at most every 20 hours, or "Check now"), about 400 small TMDB requests and 2-3 AniList ones. Alerts are not synced: each device finds them itself, so "read" is per device.
 
 ### Phase 5 — suggestions
 - [ ] "Because you liked X" from TMDB/AniList recommendations, without what I've seen

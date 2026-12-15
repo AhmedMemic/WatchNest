@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { beforeEach, expect, test } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import { WatchNestDB } from '../db/db'
 import type { Title } from '../types'
 import { connect, type Cloud, type CloudRow, type Session } from './engine'
@@ -41,6 +41,8 @@ let cloud: FakeCloud
 beforeEach(() => { cloud = new FakeCloud() })
 const device = () => new WatchNestDB(`sync-${++n}`)
 const settle = () => new Promise((r) => setTimeout(r, 120))
+/** 450 rows take longer than `settle` on a busy machine. */
+const sent = (d: WatchNestDB) => vi.waitFor(async () => expect(await d.outbox.count()).toBe(0), { timeout: 4000 })
 const title = (id: string, at: string, o: Partial<Title> = {}): Title => ({
   id, source: 'tmdb-movie', sourceId: 1, kind: 'movie', title: id, genres: [], status: 'watched', addedAt: '2026-01-01', updatedAt: at, ...o,
 })
@@ -117,9 +119,9 @@ test('nothing is sent before the cloud has answered, and nothing is lost', async
 test('connecting again sends nothing when nothing changed', async () => {
   const pc = device()
   await pc.titles.bulkPut(Array.from({ length: 450 }, (_, i) => title(`t${i}`, '1')))
-  const s = await go(pc); await settle(); s.stop()
+  const s = await go(pc); await sent(pc); s.stop()
   expect(cloud.writes).toBe(450)
   await pc.settings.delete('sync')
-  await go(pc); await settle()
+  await go(pc); await sent(pc); await settle()
   expect(cloud.writes).toBe(450)
 })

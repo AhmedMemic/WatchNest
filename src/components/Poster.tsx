@@ -34,12 +34,18 @@ export function StarsLabel({ rating }: { rating: number }) {
   )
 }
 
-export function PosterCard({ title }: { title: Title }) {
+export interface Label {
+  text: string
+  strong?: boolean
+}
+
+export function PosterCard({ title, label }: { title: Title; label?: Label }) {
   const { t } = useT()
   return (
     <Link to={titlePath(title.id)} className={styles.card}>
       <Poster info={title} />
       <span className={styles.name}>{title.title}</span>
+      {label && <span className={label.strong ? styles.must : styles.label}>{label.text}</span>}
       {title.rating ? <StarsLabel rating={title.rating} /> : null}
       {title.mustWatch && <span className={styles.must}>{t('details.mustWatch')}</span>}
     </Link>
@@ -50,6 +56,6 @@ export function PosterGrid({ titles }: { titles: Title[] }) {
   return <div className={styles.grid}>{titles.map((x) => <PosterCard key={x.id} title={x} />)}</div>
 }
 
-export function PosterRow({ titles }: { titles: Title[] }) {
-  return <div className={styles.row}>{titles.map((x) => <PosterCard key={x.id} title={x} />)}</div>
+export function PosterRow({ titles, label }: { titles: Title[]; label?: (t: Title) => Label | undefined }) {
+  return <div className={styles.row}>{titles.map((x) => <PosterCard key={x.id} title={x} label={label?.(x)} />)}</div>
 }

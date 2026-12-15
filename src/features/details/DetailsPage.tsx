@@ -5,7 +5,7 @@ import type { Details } from '../../api/tmdb'
 import { Icon } from '../../components/Icon'
 import { Page, Section } from '../../components/Page'
 import { Poster } from '../../components/Poster'
-import { changeTitle, refreshInfo, removeTitle, setStatus } from '../../db/actions'
+import { changeTitle, noteRelease, refreshInfo, removeTitle, setStatus } from '../../db/actions'
 import { useTitle, useTmdbKey } from '../../db/queries'
 import { useT } from '../../i18n/I18nProvider'
 import { today } from '../../logic/dates'
@@ -42,6 +42,7 @@ function DetailsFor({ id }: { id: string }) {
         else {
           setDetails(d)
           void refreshInfo(d.info)
+          if (d.release) void noteRelease(id, d.release)
         }
       },
       (e) => { if (!stop.signal.aborted) setError(e instanceof NoKeyError ? 'noKey' : 'failed') },
@@ -50,6 +51,11 @@ function DetailsFor({ id }: { id: string }) {
   }, [id, key, attempt, navigate])
 
   const info: TitleInfo | undefined = details?.info ?? mine ?? undefined
+  async function choose(s: Status) {
+    if (!info) return
+    await setStatus(info, s)
+    if (details?.release) await noteRelease(id, details.release)
+  }
   return (
     <Page title={info?.title ?? t('common.loading')} back>
       {info && mine !== undefined && (
@@ -57,7 +63,7 @@ function DetailsFor({ id }: { id: string }) {
           <Facts info={info} />
           <div className={styles.statuses}>
             {STATUSES.map((s) => (
-              <button key={s} type="button" aria-pressed={mine?.status === s} onClick={() => void setStatus(info, s)}>
+              <button key={s} type="button" aria-pressed={mine?.status === s} onClick={() => void choose(s)}>
                 {t(`status.${s}`)}
               </button>
             ))}

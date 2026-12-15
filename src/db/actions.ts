@@ -4,7 +4,8 @@ import { mergeTitles } from '../logic/backup'
 import type { Mark } from '../logic/checklist'
 import { today } from '../logic/dates'
 import { withInfo, withStatus } from '../logic/library'
-import type { Status, Title, TitleInfo } from '../types'
+import { factsOf } from '../logic/releases'
+import type { Release, Status, Title, TitleInfo } from '../types'
 
 /** Stays on this device: never synced or put in a backup. */
 export const TMDB_KEY = 'tmdbKey'
@@ -49,6 +50,18 @@ export async function removeTitle(id: string) {
   })
 }
 
+/** First look at a title's availability. Later changes are left to the release check, which makes the alert. */
+export async function noteRelease(id: string, r: Release) {
+  await db.transaction('rw', db.titles, db.facts, async () => {
+    if ((await db.titles.get(id)) && !(await db.facts.get(id))) await db.facts.put(factsOf(id, r))
+  })
+}
+
+export async function markRead(id?: string) {
+  if (id) await db.alerts.update(id, { read: 1 })
+  else await db.alerts.where('read').equals(0).modify({ read: 1 })
+}
+
 /** Stores fresh facts without counting as a change of mine: every device loads them itself. */
 export async function refreshInfo(info: TitleInfo) {
   await db.transaction('rw', db.titles, async () => {
@@ -61,8 +74,10 @@ export async function refreshInfo(info: TitleInfo) {
 /** From search: fetches the full details first; saves the search result if that fails. */
 export async function addFromSearch(info: TitleInfo, status: Status, key: string | null): Promise<string> {
   // An anime result can be a later season; the card belongs to the first one.
-  const full = await loadDetails(info.id, key, { providers: false }).then((d) => d.info, () => info)
+  const d = await loadDetails(info.id, key, { providers: false }).catch(() => null)
+  const full = d?.info ?? info
   await setStatus(full, status)
+  if (d?.release) await noteRelease(full.id, d.release)
   return full.id
 }
 
@@ -96,7 +111,7 @@ export async function importMarks(
   const one = async (mark: Mark) => {
     try {
       const load = () => loadDetails(mark.id, key, { providers: false })
-      // one dropped connection among hundreds of requests should not lose a title
+      // one failed request among hundreds should not lose a title
       const { info } = await load().catch(() => wait(2000).then(load)).catch(() => wait(5000).then(load))
       const added = await db.transaction('rw', db.titles, db.outbox, async () => {
         if (await db.titles.get(info.id)) return false

@@ -17,10 +17,12 @@ export async function loadDetails(
   if (!p) throw new Error('Bad title id')
   if (p.source === 'anilist') {
     const d = await animeDetails(p.sourceId)
-    if (!key || !providers) return d
+    if (!providers) return d
+    const released = (offers: string[]) => ({ available: offers.length > 0 || (!d.isMovie && !!d.info.seasonsReleased), offers, seasons: d.info.seasonsReleased })
+    if (!key) return d
     // AniList's links are worldwide; TMDB knows what is offered here.
     const here = await animeProviders(d.names, d.info.year, d.isMovie, key, signal).catch(() => null)
-    return here ? { ...d, watchOn: here, watchScope: 'region' } : d
+    return here ? { ...d, watchOn: here, watchScope: 'region', release: released(here.map((p) => p.name)) } : d
   }
   if (!key) throw new NoKeyError()
   return tmdbDetails(p.source === 'tmdb-movie' ? 'movie' : 'tv', p.sourceId, key, signal)

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useT } from '../i18n/I18nProvider'
+import { useUnread } from '../db/queries'
 import { Icon } from './Icon'
 import styles from './Page.module.css'
 
@@ -16,6 +17,7 @@ interface PageProps {
 export function Page({ title, eyebrow, back, children }: PageProps) {
   const { t } = useT()
   const navigate = useNavigate()
+  const unread = useUnread()
   // Opened directly (no history in this app): go Home instead of leaving the app.
   const goBack = () => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/', { replace: true }))
   return (
@@ -35,8 +37,9 @@ export function Page({ title, eyebrow, back, children }: PageProps) {
             <Link to="/search" className={styles.round} aria-label={t('common.search')}>
               <Icon name="search" size={20} />
             </Link>
-            <Link to="/inbox" className={styles.round} aria-label={t('inbox.title')}>
+            <Link to="/inbox" className={styles.round} aria-label={unread ? t('inbox.unread', { n: unread }) : t('inbox.title')}>
               <Icon name="bell" size={20} />
+              {unread > 0 && <span className={styles.badge} aria-hidden="true">{unread > 99 ? '99+' : unread}</span>}
             </Link>
             <Link to="/settings" className={styles.round} aria-label={t('common.settings')}>
               <Icon name="settings" size={20} />
@@ -62,11 +65,12 @@ export function Section({ title, link, children }: { title: string; link?: strin
   )
 }
 
-export function Empty({ title, text }: { title: string; text: string }) {
+export function Empty({ title, text, children }: { title: string; text: string; children?: ReactNode }) {
   return (
     <div className={styles.empty}>
       <h2 className={styles.emptyTitle}>{title}</h2>
       <p>{text}</p>
+      {children}
     </div>
   )
 }

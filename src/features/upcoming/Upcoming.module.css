@@ -1,0 +1,17 @@
+.day {
+  flex: 0 0 34px;
+  text-align: center;
+  line-height: 1.2;
+}
+
+.day span {
+  display: block;
+  font-size: 12px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.day b {
+  font-size: 20px;
+  font-weight: 600;
+}

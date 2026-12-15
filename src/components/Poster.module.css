@@ -78,3 +78,8 @@
 .row .card {
   flex: 0 0 112px;
 }
+
+.label {
+  font-size: 13px;
+  color: var(--muted);
+}

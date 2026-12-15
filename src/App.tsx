@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect } from 'react'
 import { HashRouter, Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
+import { checkIfDue } from './releases/check'
 import { startSync } from './sync/sync'
 import { BottomNav } from './components/BottomNav'
 import { HomePage } from './features/home/HomePage'
@@ -14,8 +15,16 @@ import { SettingsPage } from './features/settings/SettingsPage'
 export function App() {
   useEffect(() => {
     void startSync()
+    const look = () => { if (document.visibilityState === 'visible') void checkIfDue() }
+    // a moment later, so the first screen is not slowed down
+    const timer = setTimeout(look, 3000)
+    document.addEventListener('visibilitychange', look)
     // ask the browser not to clear the library when storage runs low
     void navigator.storage?.persist?.().catch(() => false)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', look)
+    }
   }, [])
 
   return (

@@ -44,3 +44,60 @@ export interface Title extends TitleInfo {
   /** ISO timestamp of my last change: the newer one wins when merging a backup. */
   updatedAt: string
 }
+
+/** The little that a list row or alert needs. */
+export type Brief = Pick<TitleInfo, 'id' | 'source' | 'sourceId' | 'kind' | 'title' | 'year' | 'poster'>
+
+/** When and where something can be watched. */
+export interface Release {
+  /** Can be watched at home somewhere in the world (streaming, digital or disc). */
+  available: boolean
+  /** Services that stream it in BA. */
+  offers: string[]
+  cinema?: string
+  /** First digital/disc/TV date anywhere. */
+  home?: string
+  /** Seasons out now (series). */
+  seasons?: number
+  /** The next season known to be coming. */
+  next?: { season: number; date?: string }
+}
+
+/** What the last check knew about a title; the next check compares with it. */
+export interface Facts {
+  id: string
+  available?: boolean
+  offers?: string[]
+  seasons?: number
+  /** The season known to be coming. */
+  next?: number
+  /** Known as coming, so it is not announced again. */
+  announced?: boolean
+}
+
+export type AlertType = 'released' | 'netflix' | 'season' | 'seasonSoon' | 'sequelOut' | 'sequelSoon' | 'personOut' | 'personSoon'
+export interface Alert {
+  /** Built from what happened, so the same news can never appear twice. */
+  id: string
+  type: AlertType
+  info: Brief
+  season?: number
+  date?: string
+  /** The watched title or the person it is connected to. */
+  because?: string
+  createdAt: string
+  /** 0 or 1: IndexedDB cannot index booleans. */
+  read: 0 | 1
+}
+
+export interface Upcoming {
+  id: string
+  from: 'tmdb' | 'anilist'
+  reason: 'planned' | 'season' | 'sequel' | 'person'
+  info: Brief
+  /** 'cinema' and 'home' say what happens on `date`; 'inCinemas' waits for a home date. */
+  what: 'cinema' | 'home' | 'inCinemas' | 'season' | 'unknown'
+  date?: string
+  season?: number
+  because?: string
+}

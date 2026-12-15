@@ -1,5 +1,6 @@
-import type { MediaKind, Person, TitleInfo } from '../types'
+import type { MediaKind, Person, Release, TitleInfo } from '../types'
 import { today } from '../logic/dates'
+import { movieRelease } from '../logic/releases'
 
 const BASE = 'https://api.themoviedb.org/3'
 export const REGION = 'BA'
@@ -17,11 +18,15 @@ export function tmdbRequest(path: string, key: string, params: Record<string, st
   return { url: url.toString(), headers }
 }
 
+/** TMDB no longer has it. */
+export class GoneError extends Error {}
+
 async function get<T>(path: string, key: string, params?: Record<string, string>, signal?: AbortSignal): Promise<T> {
   const { url, headers } = tmdbRequest(path, key, params)
   for (let attempt = 0; ; attempt++) {
     const res = await fetch(url, { headers, signal })
     if (res.ok) return (await res.json()) as T
+    if (res.status === 404) throw new GoneError(`TMDB 404 ${path}`)
     if (res.status !== 429 || attempt === 3) throw new Error(`TMDB ${res.status}`)
     await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)))
   }
@@ -103,10 +108,12 @@ export interface Details {
   watchOn: WatchOn[]
   /** 'region': what is offered in BA. 'world': links that may not work here. */
   watchScope: 'region' | 'world'
+  /** TMDB titles only. */
+  release?: Release
 }
 
 interface Providers {
-  results?: Record<string, { link?: string; flatrate?: Provider[]; free?: Provider[]; ads?: Provider[] }>
+  results?: Record<string, { link?: string; flatrate?: Provider[]; free?: Provider[]; ads?: Provider[]; rent?: Provider[]; buy?: Provider[] }>
 }
 interface Provider {
   provider_id: number
@@ -135,12 +142,38 @@ interface Raw extends SearchHit {
   aggregate_credits?: { cast: Credit[] }
   created_by?: Credit[]
   seasons?: { season_number: number; air_date?: string | null }[]
+  status?: string
+  release_dates?: { results: { release_dates: { type: number; release_date: string }[] }[] }
   'watch/providers'?: Providers
 }
 
 /** Specials (season 0) and seasons that are only announced don't count. */
 export const releasedSeasons = (seasons: Raw['seasons'], day: string) =>
   (seasons ?? []).filter((s) => s.season_number > 0 && !!s.air_date && s.air_date <= day).length
+
+const CINEMA = [2, 3]
+const HOME = [4, 5, 6]
+
+function releaseOf(type: 'movie' | 'tv', d: Raw, day: string): Release {
+  const offers = providersIn(d['watch/providers']).map((p) => p.name)
+  if (type === 'tv') {
+    const seasons = releasedSeasons(d.seasons, day)
+    // Finished series often keep an empty season in TMDB that will never come.
+    const over = d.status === 'Ended' || d.status === 'Canceled'
+    const next = (over ? [] : d.seasons ?? [])
+      .filter((s) => s.season_number > 0 && !(s.air_date && s.air_date <= day))
+      .sort((a, b) => a.season_number - b.season_number)[0]
+    return { available: seasons > 0, offers, seasons, next: next && { season: next.season_number, date: next.air_date || undefined } }
+  }
+  const first = (types: number[]) =>
+    (d.release_dates?.results ?? [])
+      .flatMap((r) => r.release_dates)
+      .filter((r) => types.includes(r.type))
+      .map((r) => r.release_date.slice(0, 10))
+      .sort()[0] as string | undefined
+  const offered = Object.values(d['watch/providers']?.results ?? {}).some((r) => r.flatrate || r.free || r.ads || r.rent || r.buy)
+  return movieRelease({ cinema: first(CINEMA) ?? (d.release_date || undefined), home: first(HOME), offered, offers, day })
+}
 
 export function toDetails(type: 'movie' | 'tv', d: Raw, day: string): Details {
   const source = type === 'movie' ? 'tmdb-movie' : 'tmdb-tv'
@@ -169,13 +202,56 @@ export function toDetails(type: 'movie' | 'tv', d: Raw, day: string): Details {
     overview: d.overview || undefined,
     watchOn: providersIn(d['watch/providers']),
     watchScope: 'region',
+    release: releaseOf(type, d, day),
   }
 }
 
 export async function tmdbDetails(type: 'movie' | 'tv', id: number, key: string, signal?: AbortSignal): Promise<Details> {
-  const append = `${type === 'movie' ? 'credits' : 'aggregate_credits'},watch/providers`
+  const append = `${type === 'movie' ? 'credits,release_dates' : 'aggregate_credits'},watch/providers`
   const raw = await get<Raw>(`/${type}/${id}`, key, { language: 'en-US', append_to_response: append }, signal)
   return toDetails(type, raw, today())
+}
+
+export interface Part {
+  info: TitleInfo
+  /** First date known, usually cinema. */
+  date?: string
+  popularity: number
+}
+
+const toPart = (h: SearchHit & { popularity?: number }): Part => ({
+  info: {
+    id: `tmdb-movie:${h.id}`, source: 'tmdb-movie', sourceId: h.id, kind: kindOf('movie', h.genre_ids ?? []),
+    title: h.title ?? '?', year: yearOf(h.release_date), poster: poster(h.poster_path), genres: [],
+  },
+  date: h.release_date || undefined,
+  popularity: h.popularity ?? 0,
+})
+
+/** All movies of a franchise. Empty when TMDB has removed it. */
+export async function franchise(id: number, key: string): Promise<Part[]> {
+  try {
+    return (await get<{ parts: SearchHit[] }>(`/collection/${id}`, key, { language: 'en-US' })).parts.map(toPart)
+  } catch (e) {
+    if (e instanceof GoneError) return []
+    throw e
+  }
+}
+
+/** Feature films directed by the person, or with them in one of the main roles. */
+export async function moviesOf(person: Person, key: string): Promise<Part[]> {
+  type Hit = SearchHit & { job?: string; order?: number }
+  let data: { cast: Hit[]; crew: Hit[] }
+  try {
+    data = await get(`/person/${person.id}/movie_credits`, key, { language: 'en-US' })
+  } catch (e) {
+    if (e instanceof GoneError) return []
+    throw e
+  }
+  const hits = person.job === 'director' ? data.crew.filter((h) => h.job === 'Director') : data.cast.filter((h) => (h.order ?? 99) < 5)
+  return hits
+    .filter((h) => !(h.genre_ids ?? []).includes(DOCUMENTARY) && !isAnime(h.original_language, h.genre_ids ?? []))
+    .map(toPart)
 }
 
 /** Where an AniList title can be watched in our region, found through its TMDB twin. null = no twin. */
