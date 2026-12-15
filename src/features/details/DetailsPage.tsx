@@ -87,6 +87,7 @@ function DetailsFor({ id }: { id: string }) {
         </div>
       )}
       {details?.overview && <p className={styles.overview}>{details.overview}</p>}
+      {details?.trailer && <a href={details.trailer} target="_blank" rel="noreferrer" className={ui.secondary}>{t('details.trailer')}</a>}
       {details && <Where details={details} />}
       {info?.people && <People people={info.people} />}
       {mine && mine.status !== 'hidden' && <Remove id={id} />}

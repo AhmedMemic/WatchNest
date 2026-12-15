@@ -9,6 +9,9 @@ import { UpcomingPage } from './features/upcoming/UpcomingPage'
 import { ForYouPage } from './features/foryou/ForYouPage'
 import { InboxPage } from './features/inbox/InboxPage'
 import { SearchPage } from './features/search/SearchPage'
+import { AddPage } from './features/add/AddPage'
+import { PickPage } from './features/pick/PickPage'
+import { StatsPage } from './features/stats/StatsPage'
 import { DetailsPage } from './features/details/DetailsPage'
 import { SettingsPage } from './features/settings/SettingsPage'
 
@@ -38,6 +41,9 @@ export function App() {
         <Route path="/inbox" element={<InboxPage />} />
         <Route path="/search" element={<SearchPage />} />
         <Route path="/title/:id" element={<DetailsPage />} />
+        <Route path="/add" element={<AddPage />} />
+        <Route path="/pick" element={<PickPage />} />
+        <Route path="/stats" element={<StatsPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

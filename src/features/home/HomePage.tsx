@@ -49,7 +49,7 @@ export function HomePage() {
         <Section title={t('home.watching')} link="/library?status=watching"><PosterRow titles={watching} /></Section>
       )}
       {available.length > 0 && (
-        <Section title={t('home.available')} link="/library?status=planned"><PosterRow titles={available} label={where} /></Section>
+        <Section title={t('home.available')} link="/library?status=planned"><PosterRow titles={available} label={where} /><Link to="/pick" className={ui.secondary}>{t('pick.title')}</Link></Section>
       )}
       {soon.length > 0 && (
         <Section title={t('home.soon')} link="/upcoming">{soon.map((u) => <UpcomingRow key={u.id} item={u} />)}</Section>

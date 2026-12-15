@@ -1,6 +1,6 @@
 import type { Candidate, Person, TitleInfo } from '../types'
 import { isSeries, onePerShow, sameShow, seasonsOf, type AnimeNode } from '../logic/anime'
-import type { Details } from './tmdb'
+import { youtube, type Details } from './tmdb'
 
 const URL_ = 'https://graphql.anilist.co'
 
@@ -25,13 +25,14 @@ interface FullMedia extends Media {
   description: string | null
   staff: { edges: { role: string; node: { id: number; name: { full: string } } }[] }
   externalLinks: { site: string; url: string | null; type: string | null }[]
+  trailer: { id: string | null; site: string | null } | null
 }
 
 const NODE = 'id type format status startDate{year month day} title{english romaji}'
 // Two levels at most: AniList answers a third level with empty lists and no error.
 const relations = (inner: string) => `relations{edges{relationType(version:2) node{${NODE} ${inner}}}}`
 const FULL =
-  'coverImage{large} genres duration description(asHtml:false) staff(sort:RELEVANCE,perPage:20){edges{role node{id name{full}}}} externalLinks{site url type}'
+  'coverImage{large} genres duration description(asHtml:false) staff(sort:RELEVANCE,perPage:20){edges{role node{id name{full}}}} externalLinks{site url type} trailer{id site}'
 
 // AniList allows 30 requests a minute: at most 25 of ours in any minute.
 const LIMIT = 25
@@ -165,6 +166,14 @@ export async function findAnime(search: string): Promise<{ info: Candidate; name
   })
 }
 
+/** The best known anime, optionally of one decade; later seasons are left out. */
+export async function popularAnime(page: number, decade?: number): Promise<{ items: Candidate[]; more: boolean }> {
+  const q = `query($p:Int,$a:FuzzyDateInt,$b:FuzzyDateInt){Page(page:$p,perPage:50){pageInfo{hasNextPage} media(type:ANIME,sort:POPULARITY_DESC,isAdult:false,format_in:[TV,MOVIE,ONA],startDate_greater:$a,startDate_lesser:$b){${RATED}}}}`
+  const range = decade ? { a: decade * 10000, b: (decade + 10) * 10000 } : { a: 19000000, b: 21000000 }
+  const { Page } = await ask<{ Page: { pageInfo: { hasNextPage: boolean }; media: RatedMedia[] } }>(q, { p: page, ...range })
+  return { items: Page.media.flatMap((m) => toCandidate(m) ?? []).filter((c) => !c.after), more: Page.pageInfo.hasNextPage }
+}
+
 const toInfo = (m: FullMedia, rootId: number, seasons: AnimeNode[]): TitleInfo => ({
   id: `anilist:${rootId}`,
   source: 'anilist',
@@ -247,6 +256,7 @@ async function loadAnime(id: number): Promise<AnimeDetails> {
   return {
     info: toInfo(m, root, seasons),
     overview: plainText(m.description),
+    trailer: m.trailer?.site === 'youtube' && m.trailer.id ? youtube(m.trailer.id) : undefined,
     watchOn: [...new Map(links.map((l) => [l.site, { name: l.site, url: l.url! }])).values()],
     watchScope: 'world',
     names: [m.title.english, m.title.romaji].filter((n): n is string => !!n),

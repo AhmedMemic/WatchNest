@@ -43,6 +43,10 @@ export function MyData() {
         </div>
         <div role="status">{message && <p className={message.ok ? undefined : ui.error}>{message.text}</p>}</div>
       </Section>
+      <Section title={t('add.title')}>
+        <p className={ui.muted}>{t('add.help')}</p>
+        <Link to="/add" className={ui.secondary}>{t('add.title')}</Link>
+      </Section>
       <Section title={t('data.checklist')}><Checklist /></Section>
     </>
   )

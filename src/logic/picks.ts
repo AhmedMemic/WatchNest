@@ -85,10 +85,11 @@ Rules:
 const plain = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/&/g, 'and').replace(/^(the|a|an) /, '').replace(/[^\p{L}\p{N}]+/gu, '')
 
 /** The found title that Claude meant; null when nothing fits, so made-up titles never get in. */
-export function matchPick(pick: Pick<RawPick, 'title' | 'year'>, found: { info: Candidate; names: string[] }[]): Candidate | null {
+export function matchPick(pick: Pick<RawPick, 'title' | 'year'>, found: { info: Candidate; names: string[] }[], exactOnly = false): Candidate | null {
   const want = plain(pick.title)
   const near = found.filter((f) => f.info.year && Math.abs(f.info.year - pick.year) <= 1)
   const exact = near.find((f) => f.names.some((n) => plain(n) === want))
+  if (exactOnly) return exact?.info ?? null
   // "Dune" and "Dune: Part One"
   const part = near.find((f) => f.names.some((n) => plain(n).startsWith(want) || want.startsWith(plain(n) || '-')))
   return (exact ?? part)?.info ?? null

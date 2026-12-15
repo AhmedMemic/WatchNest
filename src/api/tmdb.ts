@@ -105,6 +105,8 @@ export interface WatchOn {
 export interface Details {
   info: TitleInfo
   overview?: string
+  /** YouTube address. */
+  trailer?: string
   watchOn: WatchOn[]
   /** 'region': what is offered in BA. 'world': links that may not work here. */
   watchScope: 'region' | 'world'
@@ -144,6 +146,7 @@ interface Raw extends SearchHit {
   seasons?: { season_number: number; air_date?: string | null }[]
   status?: string
   release_dates?: { results: { release_dates: { type: number; release_date: string }[] }[] }
+  videos?: { results: { key: string; site: string; type: string; official?: boolean }[] }
   'watch/providers'?: Providers
 }
 
@@ -175,6 +178,14 @@ function releaseOf(type: 'movie' | 'tv', d: Raw, day: string): Release {
   return movieRelease({ cinema: first(CINEMA) ?? (d.release_date || undefined), home: first(HOME), offered, offers, day })
 }
 
+export const youtube = (id: string) => `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`
+
+export function trailerIn(videos: { key: string; site: string; type: string; official?: boolean }[] = []): string | undefined {
+  const on = videos.filter((v) => v.site === 'YouTube')
+  const best = on.find((v) => v.type === 'Trailer' && v.official) ?? on.find((v) => v.type === 'Trailer') ?? on.find((v) => v.type === 'Teaser')
+  return best && youtube(best.key)
+}
+
 export function toDetails(type: 'movie' | 'tv', d: Raw, day: string): Details {
   const source = type === 'movie' ? 'tmdb-movie' : 'tmdb-tv'
   const as = (job: Person['job']) => (c: Credit): Person => ({ id: c.id, name: c.name, job })
@@ -200,14 +211,15 @@ export function toDetails(type: 'movie' | 'tv', d: Raw, day: string): Details {
       people,
     },
     overview: d.overview || undefined,
+    trailer: trailerIn(d.videos?.results),
     watchOn: providersIn(d['watch/providers']),
     watchScope: 'region',
     release: releaseOf(type, d, day),
   }
 }
 
-export async function tmdbDetails(type: 'movie' | 'tv', id: number, key: string, signal?: AbortSignal): Promise<Details> {
-  const append = `${type === 'movie' ? 'credits,release_dates' : 'aggregate_credits'},watch/providers`
+export async function tmdbDetails(type: 'movie' | 'tv', id: number, key: string, signal?: AbortSignal, videos = false): Promise<Details> {
+  const append = `${type === 'movie' ? 'credits,release_dates' : 'aggregate_credits'},watch/providers${videos ? ',videos' : ''}`
   const raw = await get<Raw>(`/${type}/${id}`, key, { language: 'en-US', append_to_response: append }, signal)
   return toDetails(type, raw, today())
 }
@@ -287,6 +299,17 @@ export async function findTitles(type: 'movie' | 'tv', query: string, key: strin
     const info = toCandidate(type, h, today())
     return info ? [{ info, names: [info.title, h.original_title ?? h.original_name ?? info.title] }] : []
   })
+}
+
+/** The best known titles of a kind (by number of votes), optionally of one decade. */
+export async function popular(type: 'movie' | 'tv', documentary: boolean, page: number, decade: number | undefined, key: string) {
+  const date = type === 'movie' ? 'primary_release_date' : 'first_air_date'
+  const { results, total_pages } = await get<{ results: Rated[]; total_pages: number }>(`/discover/${type}`, key, {
+    language: 'en-US', sort_by: 'vote_count.desc', page: String(page),
+    ...(documentary ? { with_genres: String(DOCUMENTARY) } : { without_genres: String(DOCUMENTARY) }),
+    ...(decade && { [`${date}.gte`]: `${decade}-01-01`, [`${date}.lte`]: `${decade + 9}-12-31` }),
+  })
+  return { items: results.flatMap((h) => toCandidate(type, h, today()) ?? []), more: page < Math.min(total_pages, 500) }
 }
 
 /** Well rated titles since `from` that Netflix streams in our region, most popular first. */

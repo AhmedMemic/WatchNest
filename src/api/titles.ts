@@ -1,6 +1,7 @@
-import { animeDetails, searchAnime } from './anilist'
-import { animeProviders, searchTmdb, servicesOf, tmdbDetails, type Details } from './tmdb'
-import type { Brief, TitleInfo } from '../types'
+import { animeDetails, findAnime, popularAnime, searchAnime } from './anilist'
+import { animeProviders, findTitles, popular, searchTmdb, servicesOf, tmdbDetails, type Details } from './tmdb'
+import { choices, type Choices, type PastedLine } from '../logic/pasted'
+import type { Brief, Candidate, MediaKind, TitleInfo } from '../types'
 
 export class NoKeyError extends Error {}
 
@@ -25,7 +26,21 @@ export async function loadDetails(
     return here ? { ...d, watchOn: here, watchScope: 'region', release: released(here.map((p) => p.name)) } : d
   }
   if (!key) throw new NoKeyError()
-  return tmdbDetails(p.source === 'tmdb-movie' ? 'movie' : 'tv', p.sourceId, key, signal)
+  return tmdbDetails(p.source === 'tmdb-movie' ? 'movie' : 'tv', p.sourceId, key, signal, providers)
+}
+
+export function popularTitles(kind: MediaKind, page: number, decade: number | undefined, key: string): Promise<{ items: Candidate[]; more: boolean }> {
+  return kind === 'anime' ? popularAnime(page, decade) : popular(kind === 'series' ? 'tv' : 'movie', kind === 'documentary', page, decade, key)
+}
+
+/** What one line of a pasted list can mean, best first. Fails only when no source answered. */
+export async function lookUp(line: PastedLine, key: string): Promise<Choices> {
+  const [movies, series, anime] = await Promise.allSettled([findTitles('movie', line.title, key), findTitles('tv', line.title, key), findAnime(line.title)])
+  if (movies.status === 'rejected' && series.status === 'rejected' && anime.status === 'rejected') throw movies.reason
+  const list = <T,>(r: PromiseSettledResult<T[]>) => (r.status === 'fulfilled' ? r.value : [])
+  // movies and series come apart; the better known ones first
+  const tmdb = [...list(movies).slice(0, 8), ...list(series).slice(0, 8)].sort((a, b) => b.info.votes - a.info.votes)
+  return choices(line, tmdb, list(anime).filter((f) => !f.info.after))
 }
 
 const services = new Map<string, Promise<string[]>>()

@@ -2,6 +2,19 @@
 
 Living document. Decisions are marked ✅, proposals waiting for a yes/no are marked ❓.
 
+## Reminder for me: turn on the weekly Claude picks (postponed 2026-12-15)
+Everything is built; the job does nothing until these are done:
+1. In the app: Settings → Sync → sign in with Google.
+2. Firebase console → Project settings → Service accounts → **Generate new private key**. This file opens the whole database: never in chat, never in the repo.
+3. GitHub → WatchNest → Settings → Secrets and variables → Actions → add
+   - `FIREBASE_SERVICE_ACCOUNT` = the whole content of that file
+   - `TMDB_TOKEN` = the TMDB read access token
+   - `CLAUDE_CODE_OAUTH_TOKEN` = what `claude setup-token` prints on the PC
+4. In the app: Settings → Sync → switch on **Weekly picks from Claude**.
+5. GitHub → Actions → **Weekly picks** → **Run workflow** for a first try (later every Friday about 15:00).
+
+Optional: also save the key file as `import/firebase-key.json` (git-ignored). Then `npm run picks -- "something light, about 2 hours"` uses the current library and its answer appears in the app.
+
 ## 1. Goal
 A private phone app where I can:
 1. see an overview of everything I've watched (movies, series, anime, documentaries) with my rating,
@@ -79,8 +92,8 @@ Anime is left out of TMDB search results so nothing appears twice.
 - [x] Poster checklist of ~1,100 titles based on what I named (private claude.ai page, linked in Claude's project memory)
 - [x] Checklist import: "Copy for WatchNest" on the page → paste in Settings (loved = 5 stars)
 - [x] Checklist imported on the PC (413 titles: 377 watched, of those 89 loved, 36 planned); sync brings it to the phone
-- [ ] Quick-add grid of popular titles
-- [ ] Import file made by Claude Code on the PC from a pasted list (file stays out of git)
+- [x] **Add many titles**: grid of well-known titles by type and decade, tap = watched / loved / planned
+- [x] Pasted list, one title per line with optional year and stars; done in the app itself, each match is checked by me before saving
 
 ### Phase 3 — sync
 - [x] Firebase project `watchnest-112b5` created; site allowed for sign-in; database locked
@@ -111,14 +124,17 @@ Rules for similar titles (in `src/logic/suggest.ts`):
 - "Not interested" is a library status (`hidden`), so it syncs, is in the backup and can be undone. It also stops alerts about that title.
 - Recommendations are kept on the device for a month; the ranking is worked out fresh each time.
 
+### Phase 6 — small extras (2026-12-15)
+- [x] "Pick something for me": random from planned titles that are out, by type, length and Netflix; must watch comes up more often
+- [x] Library filter "On Netflix" for planned titles
+- [x] Trailer link on the details page
+- [x] Light stats page
+
 ### Later (written down so they aren't lost)
 - Custom lists and tags
-- "Pick something for me" (random from planned, by type and length)
-- Filter: on Netflix BA now
-- Trailers
 - Half stars
 - Bosnian titles
-- Light stats and a yearly recap
+- Yearly recap (needs a year of watched dates first)
 - Books
 
 ## 5. Data model (draft, finalised in Phase 1)

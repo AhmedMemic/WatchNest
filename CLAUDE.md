@@ -6,7 +6,7 @@ a watched title is released, and get good suggestions based on the watch history
 Used mainly on an Android phone (installed to the home screen, ~390 px wide); built on the PC (WSL).
 Books may come later — keep the data model open for other media types, but don't build for them now.
 
-**Status:** Phases 1–4 (library, checklist import, Firebase sync, release alerts) and 5 (For you, Claude picks) built; the weekly job still needs its GitHub secrets. See `PLAN.md` for the plan, decisions and what is next.
+**Status:** Phases 1–4 (library, checklist import, Firebase sync, release alerts) and 5 (For you, Claude picks) built; the weekly job still needs its GitHub secrets: the user postponed this, steps are on top of `PLAN.md`. Phase 6 (small extras) built too. See `PLAN.md` for the plan, decisions and what is next.
 Repo: `git@github.com:AhmedMemic/WatchNest.git` (public). Live: https://ahmedmemic.github.io/WatchNest/
 Update `PLAN.md` (decisions, phase checkboxes) whenever a decision is made or a phase is done.
 
