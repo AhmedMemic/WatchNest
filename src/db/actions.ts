@@ -3,7 +3,7 @@ import { loadDetails } from '../api/titles'
 import { mergeTitles } from '../logic/backup'
 import type { Mark } from '../logic/checklist'
 import { today } from '../logic/dates'
-import { withInfo, withStatus } from '../logic/library'
+import { withInfo, withSeasons, withStatus } from '../logic/library'
 import { factsOf } from '../logic/releases'
 import type { Release, Status, Title, TitleInfo } from '../types'
 
@@ -99,17 +99,45 @@ export async function importBackup(titles: Title[]): Promise<number> {
 export interface ImportResult {
   added: number
   skipped: number
+  /** Already in the library, but with another number of seasons watched. */
+  seasons: number
   /** Ids that could not be loaded. */
   failed: string[]
 }
 
-/** Adds checklist marks. Titles already in the library are left alone, so it can be run again. */
+/** Season choices already taken from the checklist: {title id: last season}. An old code must not undo what I changed in the app since. */
+const CHECKLIST_SEASONS = 'checklistSeasons'
+
+/** Takes over a season choice that is new since the last import. `true` when the title changed. */
+async function takeSeasons(id: string, seasons: number | undefined): Promise<boolean> {
+  if (!seasons) return false
+  return db.transaction('rw', db.titles, db.outbox, db.settings, async () => {
+    const taken = ((await db.settings.get(CHECKLIST_SEASONS))?.value ?? {}) as Record<string, number>
+    const old = await db.titles.get(id)
+    if (!old || taken[id] === seasons) return false
+    await db.settings.put({ key: CHECKLIST_SEASONS, value: { ...taken, [id]: seasons } })
+    const next = withSeasons(old, seasons, clock().now)
+    if (next) await save(next)
+    return !!next
+  })
+}
+
+/** Fewer facts than a details page has: only that more seasons are out now. */
+export async function noteSeasons(id: string, released: number, seasonIds?: number[]) {
+  await db.transaction('rw', db.titles, async () => {
+    const old = await db.titles.get(id)
+    if (old && released > (old.seasonsReleased ?? 0)) await db.titles.put({ ...old, seasonsReleased: released, ...(seasonIds && { seasonIds }) })
+  })
+}
+
+/** Adds checklist marks. Of titles already in the library only a newly chosen season is taken over, so it can be run again. */
 export async function importMarks(
   marks: Mark[], key: string | null, onProgress: (done: number, total: number) => void,
 ): Promise<ImportResult> {
   const have = new Set(await db.titles.toCollection().primaryKeys())
   const todo = marks.filter((m) => !have.has(m.id))
-  const result: ImportResult = { added: 0, skipped: marks.length - todo.length, failed: [] }
+  const result: ImportResult = { added: 0, skipped: marks.length - todo.length, seasons: 0, failed: [] }
+  for (const m of marks) if (have.has(m.id) && (await takeSeasons(m.id, m.seasons))) result.seasons++
   let done = 0
   const one = async (mark: Mark) => {
     try {
@@ -121,8 +149,12 @@ export async function importMarks(
         await save({ ...withStatus(info, mark.status, undefined, clock()), ...(mark.rating && { rating: mark.rating }) })
         return true
       })
+      const changed = await takeSeasons(info.id, mark.seasons)
       if (added) result.added++
-      else result.skipped++
+      else {
+        result.skipped++
+        if (changed) result.seasons++
+      }
     } catch {
       result.failed.push(mark.id)
     }

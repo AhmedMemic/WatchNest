@@ -85,7 +85,7 @@ function Checklist() {
       <div role="status">
         {busy && <p className={ui.muted}>{t('data.keepOpen')}</p>}
         {bad && <p className={ui.error}>{t('data.checklistBad')}</p>}
-        {result && <p>{t('data.checklistDone', { a: result.added, s: result.skipped })}</p>}
+        {result && <p>{t('data.checklistDone', { a: result.added, s: result.skipped })}{result.seasons > 0 && ` ${t('data.checklistSeasons', { n: result.seasons })}`}</p>}
         {!!result?.failed.length && (
           <p className={ui.error}>
             {t('data.checklistFailed', { n: result.failed.length })}{' '}

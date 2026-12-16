@@ -130,6 +130,11 @@ Rules for similar titles (in `src/logic/suggest.ts`):
 - [x] Trailer link on the details page
 - [x] Light stats page
 
+### Seasons (2026-12-16)
+- [x] Details page lists every season (year, episodes, announced ones too); tapping one sets the last season watched
+- [x] Library: "Seen 1 of 2" under the poster and a filter "Unseen seasons"; the daily check keeps the number of released seasons current
+- [x] Checklist code can carry seasons (`s:a128893=1`). An import changes a title I already have only when that choice is new since the last import on this device
+
 ### Later (written down so they aren't lost)
 - Custom lists and tags
 - Half stars

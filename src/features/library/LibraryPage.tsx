@@ -3,7 +3,7 @@ import { Empty, Page } from '../../components/Page'
 import { PosterGrid } from '../../components/Poster'
 import { useFacts, useTitles } from '../../db/queries'
 import { useT } from '../../i18n/I18nProvider'
-import { countByStatus, filterLibrary, type SortBy } from '../../logic/library'
+import { countByStatus, filterLibrary, hasUnseen, type SortBy } from '../../logic/library'
 import { NETFLIX } from '../../logic/releases'
 import type { MediaKind, Status } from '../../types'
 import ui from '../../components/ui.module.css'
@@ -27,6 +27,7 @@ export function LibraryPage() {
   const sort = pick(SORTS, params.get('sort'))
   // known only for planned titles: the daily check asks for those
   const netflix = status === 'planned' && params.get('netflix') === '1'
+  const unseen = status === 'watched' && params.get('unseen') === '1'
   const find = params.get('find') ?? ''
   const set = (k: string, v: string) =>
     setParams((p) => { if (v) p.set(k, v); else p.delete(k); return p }, { replace: true })
@@ -37,7 +38,7 @@ export function LibraryPage() {
 
   const counts = countByStatus(titles)
   const word = find.trim().toLowerCase()
-  const shown = filterLibrary(titles, { status, kind, sort }).filter((x) => x.title.toLowerCase().includes(word) && (!netflix || facts?.get(x.id)?.offers?.includes(NETFLIX)))
+  const shown = filterLibrary(titles, { status, kind, sort }).filter((x) => x.title.toLowerCase().includes(word) && (!unseen || hasUnseen(x)) && (!netflix || facts?.get(x.id)?.offers?.includes(NETFLIX)))
   return (
     <Page title={t('nav.library')}>
       <div className={styles.links}>
@@ -54,6 +55,7 @@ export function LibraryPage() {
         </div>
         <div className={ui.chips}>
           {status === 'planned' && <button type="button" aria-pressed={netflix} onClick={() => set('netflix', netflix ? '' : '1')}>{t('library.onNetflix')}</button>}
+          {status === 'watched' && (unseen || titles.some(hasUnseen)) && <button type="button" aria-pressed={unseen} onClick={() => set('unseen', unseen ? '' : '1')}>{t('library.unseen')}</button>}
           {KINDS.map((k) => (
             <button key={k} type="button" aria-pressed={k === kind} onClick={() => set('kind', k)}>{t(`kinds.${k}`)}</button>
           ))}

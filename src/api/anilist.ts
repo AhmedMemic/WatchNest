@@ -1,4 +1,4 @@
-import type { Candidate, Person, TitleInfo } from '../types'
+import type { Candidate, Person, Season, TitleInfo } from '../types'
 import { isSeries, onePerShow, sameShow, seasonsOf, type AnimeNode } from '../logic/anime'
 import { youtube, type Details } from './tmdb'
 
@@ -14,6 +14,7 @@ interface Media {
   type: string
   format: string | null
   status: string | null
+  episodes?: number | null
   startDate: FuzzyDate
   title: { english: string | null; romaji: string | null }
   relations?: { edges: { relationType: string; node: Media }[] }
@@ -28,7 +29,7 @@ interface FullMedia extends Media {
   trailer: { id: string | null; site: string | null } | null
 }
 
-const NODE = 'id type format status startDate{year month day} title{english romaji}'
+const NODE = 'id type format status episodes startDate{year month day} title{english romaji}'
 // Two levels at most: AniList answers a third level with empty lists and no error.
 const relations = (inner: string) => `relations{edges{relationType(version:2) node{${NODE} ${inner}}}}`
 const FULL =
@@ -83,14 +84,15 @@ const nameOf = (m: Media) => m.title.english ?? m.title.romaji ?? '?'
 
 /** Adds an entry and everything nested in it. Entries without a relations list stay "open". */
 export function collect(m: Media, nodes: Map<number, AnimeNode>, open: Set<number>) {
+  const facts = { id: m.id, format: m.format, status: m.status, start: dateKey(m.startDate), title: nameOf(m), episodes: m.episodes ?? undefined }
   const links = (m.relations?.edges ?? [])
     .filter((e) => e.node.type === 'ANIME' && (e.relationType === 'SEQUEL' || e.relationType === 'PREQUEL'))
     .map((e) => e.node)
   if (m.relations) {
-    nodes.set(m.id, { id: m.id, format: m.format, status: m.status, start: dateKey(m.startDate), links: links.map((n) => n.id) })
+    nodes.set(m.id, { ...facts, links: links.map((n) => n.id) })
     open.delete(m.id)
   } else if (!nodes.has(m.id)) {
-    nodes.set(m.id, { id: m.id, format: m.format, status: m.status, start: dateKey(m.startDate), links: [] })
+    nodes.set(m.id, { ...facts, links: [] })
     open.add(m.id)
   }
   for (const n of links) collect(n, nodes, open)
@@ -174,6 +176,13 @@ export async function popularAnime(page: number, decade?: number): Promise<{ ite
   return { items: Page.media.flatMap((m) => toCandidate(m) ?? []).filter((c) => !c.after), more: Page.pageInfo.hasNextPage }
 }
 
+const isOut = (s: AnimeNode) => s.status === 'FINISHED' || s.status === 'RELEASING'
+
+/** What is out comes first, so the place in the list is the season's number. Cancelled ones are left out. */
+const seasonList = (seasons: AnimeNode[]): Season[] =>
+  [...seasons.filter(isOut), ...seasons.filter((s) => s.status === 'NOT_YET_RELEASED')]
+    .map((s) => ({ name: s.title, year: Number(s.start.slice(0, 4)) === 9999 ? undefined : Number(s.start.slice(0, 4)), episodes: s.episodes, out: isOut(s) }))
+
 const toInfo = (m: FullMedia, rootId: number, seasons: AnimeNode[]): TitleInfo => ({
   id: `anilist:${rootId}`,
   source: 'anilist',
@@ -185,7 +194,7 @@ const toInfo = (m: FullMedia, rootId: number, seasons: AnimeNode[]): TitleInfo =
   genres: m.genres,
   runtime: m.duration ?? undefined,
   ...(isSeries(m.format) && {
-    seasonsReleased: seasons.filter((s) => s.status === 'FINISHED' || s.status === 'RELEASING').length,
+    seasonsReleased: seasons.filter(isOut).length,
     seasonIds: seasons.map((s) => s.id),
   }),
   people: m.staff.edges
@@ -255,6 +264,7 @@ async function loadAnime(id: number): Promise<AnimeDetails> {
   const links = m.externalLinks.filter((l) => l.type === 'STREAMING' && l.url)
   return {
     info: toInfo(m, root, seasons),
+    seasons: isSeries(m.format) ? seasonList(seasons) : undefined,
     overview: plainText(m.description),
     trailer: m.trailer?.site === 'youtube' && m.trailer.id ? youtube(m.trailer.id) : undefined,
     watchOn: [...new Map(links.map((l) => [l.site, { name: l.site, url: l.url! }])).values()],

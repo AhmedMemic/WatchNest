@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { checkKey, hasNetflix, providersIn, releasedSeasons, tmdbRequest } from './tmdb'
+import { checkKey, hasNetflix, providersIn, releasedSeasons, seasonList, tmdbRequest } from './tmdb'
 
 afterEach(() => vi.unstubAllGlobals())
 const respond = (status: number, body: unknown = {}) =>
@@ -41,4 +41,10 @@ test('providers: only our region, each once', () => {
   const p = { provider_id: 8, provider_name: 'Netflix' }
   expect(providersIn({ results: { BA: { link: 'L', flatrate: [p], ads: [p] }, US: { flatrate: [{ provider_id: 9, provider_name: 'X' }] } } })).toEqual([{ name: 'Netflix', url: 'L' }])
   expect(providersIn({ results: {} })).toEqual([])
+})
+
+test('season list: what is out first, announced ones only while the show goes on', () => {
+  const s = [{ season_number: 2, air_date: null, name: 'Season 2' }, { season_number: 0, air_date: '2020-01-01' }, { season_number: 1, air_date: '2020-01-01', name: 'Book One', episode_count: 8 }]
+  expect(seasonList(s, false, '2026-12-16')).toEqual([{ name: 'Book One', year: 2020, episodes: 8, out: true }, { name: undefined, year: undefined, episodes: undefined, out: false }])
+  expect(seasonList(s, true, '2026-12-16')).toHaveLength(1)
 })

@@ -250,6 +250,13 @@ export const en = {
   'stats.actors': 'Actors',
   'stats.decades': 'Decades',
   'add.unsure': 'Not sure. Choose from the menu.',
+  'details.seasonList': 'Seasons',
+  'details.seasonHelp': 'Tap the last season you watched.',
+  'details.episodes': 'Episodes: {n}',
+  'details.notOut': 'not out yet',
+  'library.unseen': 'Unseen seasons',
+  'library.seasonsOf': 'Seen {a} of {b}',
+  'data.checklistSeasons': 'Seasons updated: {n}.',
 } as const
 
 export type MessageKey = keyof typeof en

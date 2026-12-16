@@ -10,7 +10,7 @@ import { useTitle, useTmdbKey } from '../../db/queries'
 import { useT } from '../../i18n/I18nProvider'
 import { today } from '../../logic/dates'
 import { isSerial, RATINGS } from '../../logic/library'
-import type { Person, Status, Title, TitleInfo } from '../../types'
+import type { Person, Season, Status, Title, TitleInfo } from '../../types'
 import ui from '../../components/ui.module.css'
 import styles from './Details.module.css'
 
@@ -74,6 +74,7 @@ function DetailsFor({ id }: { id: string }) {
             </button>
           )}
           {mine && mine.status !== 'hidden' && <MyPart title={mine} />}
+          {!!details?.seasons?.length && <Seasons seasons={details.seasons} anime={info.kind === 'anime'} mine={mine ?? undefined} />}
         </>
       )}
       {error && (
@@ -169,6 +170,41 @@ function MyPart({ title }: { title: Title }) {
       )}
       <Note title={title} />
     </div>
+  )
+}
+
+/** Every season; tapping one says that I watched up to there. */
+function Seasons({ seasons, anime, mine }: { seasons: Season[]; anime: boolean; mine?: Title }) {
+  const { t } = useT()
+  // planned or not in my library: only to look at
+  const canSet = !!mine && mine.status !== 'planned' && mine.status !== 'hidden'
+  const seen = canSet ? mine.seasonsWatched ?? 0 : 0
+  return (
+    <Section title={t('details.seasonList')}>
+      {canSet && <p className={styles.small}>{t('details.seasonHelp')}</p>}
+      <ul className={styles.seasons}>
+        {seasons.map((s, i) => {
+          const n = i + 1
+          const body = (
+            <>
+              <span>
+                <b>{s.name ?? t(anime ? 'up.part' : 'up.season', { n })}</b>
+                <small>{[s.year, s.episodes && t('details.episodes', { n: s.episodes }), !s.out && t('details.notOut')].filter(Boolean).join(' · ')}</small>
+              </span>
+              {n <= seen && <Icon name="check" size={20} />}
+            </>
+          )
+          return (
+            <li key={i}>
+              {canSet && s.out
+                // tapping the last watched one takes it back
+                ? <button type="button" aria-pressed={n <= seen} onClick={() => void changeTitle(mine.id, { seasonsWatched: n === seen ? n - 1 : n })}>{body}</button>
+                : <div>{body}</div>}
+            </li>
+          )
+        })}
+      </ul>
+    </Section>
   )
 }
 

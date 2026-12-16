@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useT } from '../i18n/I18nProvider'
+import { hasUnseen } from '../logic/library'
 import type { Brief, Title, TitleInfo } from '../types'
 import { Icon } from './Icon'
 import styles from './Poster.module.css'
@@ -46,6 +47,7 @@ export function PosterCard({ title, label }: { title: Brief & Partial<Title>; la
       <Poster info={title} />
       <span className={styles.name}>{title.title}</span>
       {label && <span className={label.strong ? styles.must : styles.label}>{label.text}</span>}
+      {!label && hasUnseen(title) && <span className={styles.must}>{t('library.seasonsOf', { a: title.seasonsWatched!, b: title.seasonsReleased! })}</span>}
       {title.rating ? <StarsLabel rating={title.rating} /> : null}
       {title.mustWatch && <span className={styles.must}>{t('details.mustWatch')}</span>}
     </Link>

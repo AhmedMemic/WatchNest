@@ -79,6 +79,16 @@ export interface Picks {
   past?: string[]
 }
 
+/** One season, or for anime one AniList entry. */
+export interface Season {
+  /** Missing when it is only called "Season 2". */
+  name?: string
+  year?: number
+  episodes?: number
+  /** Out now; otherwise announced. */
+  out: boolean
+}
+
 /** When and where something can be watched. */
 export interface Release {
   /** Can be watched at home somewhere in the world (streaming, digital or disc). */

@@ -252,4 +252,11 @@ export const bs: Record<MessageKey, string> = {
   'stats.actors': 'Glumci',
   'stats.decades': 'Decenije',
   'add.unsure': 'Nisam siguran. Izaberi iz menija.',
+  'details.seasonList': 'Sezone',
+  'details.seasonHelp': 'Dodirni posljednju odgledanu sezonu.',
+  'details.episodes': 'Epizode: {n}',
+  'details.notOut': 'još nije izašla',
+  'library.unseen': 'Neodgledane sezone',
+  'library.seasonsOf': 'Odgledano {a} od {b}',
+  'data.checklistSeasons': 'Ažurirane sezone: {n}.',
 }

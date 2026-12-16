@@ -171,3 +171,46 @@
   display: flex;
   gap: 8px;
 }
+
+.seasons {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.seasons button,
+.seasons div {
+  width: 100%;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  text-align: left;
+}
+
+.seasons button[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+
+.seasons b {
+  display: block;
+  font-weight: 600;
+}
+
+.seasons small {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.seasons svg {
+  flex: none;
+  color: var(--accent);
+}

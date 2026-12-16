@@ -8,6 +8,16 @@ export interface Clock {
 export const isSerial = (t: Pick<TitleInfo, 'source' | 'seasonsReleased'>) =>
   t.source === 'tmdb-tv' || (t.source === 'anilist' && t.seasonsReleased !== undefined)
 
+/** Watched, but newer seasons are out that I haven't seen. */
+export const hasUnseen = (t: Partial<Title>) => t.status === 'watched' && !!t.seasonsWatched && t.seasonsWatched < (t.seasonsReleased ?? 0)
+
+/** The last watched season as chosen on the checklist; null when that changes nothing. */
+export function withSeasons(t: Title, seasons: number, now: string): Title | null {
+  if ((t.status !== 'watched' && t.status !== 'watching') || !isSerial(t)) return null
+  const seen = Math.min(seasons, t.seasonsReleased ?? seasons)
+  return seen === t.seasonsWatched ? null : { ...t, seasonsWatched: seen, updatedAt: now }
+}
+
 /** A new library entry, or an existing one moved to another status. */
 export function withStatus(info: TitleInfo, status: Status, old: Title | undefined, clock: Clock): Title {
   // what was hidden from the suggestions has only the few facts of a suggestion

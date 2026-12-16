@@ -1,4 +1,4 @@
-import type { Candidate, MediaKind, Person, Release, TitleInfo } from '../types'
+import type { Candidate, MediaKind, Person, Release, Season, TitleInfo } from '../types'
 import { today } from '../logic/dates'
 import { movieRelease } from '../logic/releases'
 
@@ -112,6 +112,8 @@ export interface Details {
   watchScope: 'region' | 'world'
   /** TMDB titles only. */
   release?: Release
+  /** Series: what is out, in order, then what is announced. */
+  seasons?: Season[]
 }
 
 interface Providers {
@@ -143,7 +145,7 @@ interface Raw extends SearchHit {
   credits?: { cast: Credit[]; crew: Credit[] }
   aggregate_credits?: { cast: Credit[] }
   created_by?: Credit[]
-  seasons?: { season_number: number; air_date?: string | null }[]
+  seasons?: { season_number: number; air_date?: string | null; name?: string; episode_count?: number }[]
   status?: string
   release_dates?: { results: { release_dates: { type: number; release_date: string }[] }[] }
   videos?: { results: { key: string; site: string; type: string; official?: boolean }[] }
@@ -154,16 +156,26 @@ interface Raw extends SearchHit {
 export const releasedSeasons = (seasons: Raw['seasons'], day: string) =>
   (seasons ?? []).filter((s) => s.season_number > 0 && !!s.air_date && s.air_date <= day).length
 
+/** For the details page. Announced seasons of a finished show will never come. */
+export function seasonList(seasons: Raw['seasons'], over: boolean, day: string): Season[] {
+  const isOut = (s: { air_date?: string | null }) => !!s.air_date && s.air_date <= day
+  const all = (seasons ?? []).filter((s) => s.season_number > 0).sort((a, b) => a.season_number - b.season_number)
+  return [...all.filter(isOut), ...(over ? [] : all.filter((s) => !isOut(s)))].map((s) => ({
+    name: s.name && !/^Season \d+$/.test(s.name) ? s.name : undefined, year: yearOf(s.air_date ?? undefined), episodes: s.episode_count || undefined, out: isOut(s),
+  }))
+}
+
 const CINEMA = [2, 3]
 const HOME = [4, 5, 6]
+
+const isOver = (d: Raw) => d.status === 'Ended' || d.status === 'Canceled'
 
 function releaseOf(type: 'movie' | 'tv', d: Raw, day: string): Release {
   const offers = providersIn(d['watch/providers']).map((p) => p.name)
   if (type === 'tv') {
     const seasons = releasedSeasons(d.seasons, day)
     // Finished series often keep an empty season in TMDB that will never come.
-    const over = d.status === 'Ended' || d.status === 'Canceled'
-    const next = (over ? [] : d.seasons ?? [])
+    const next = (isOver(d) ? [] : d.seasons ?? [])
       .filter((s) => s.season_number > 0 && !(s.air_date && s.air_date <= day))
       .sort((a, b) => a.season_number - b.season_number)[0]
     return { available: seasons > 0, offers, seasons, next: next && { season: next.season_number, date: next.air_date || undefined } }
@@ -215,6 +227,7 @@ export function toDetails(type: 'movie' | 'tv', d: Raw, day: string): Details {
     watchOn: providersIn(d['watch/providers']),
     watchScope: 'region',
     release: releaseOf(type, d, day),
+    seasons: type === 'tv' ? seasonList(d.seasons, isOver(d), day) : undefined,
   }
 }
 

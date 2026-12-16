@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import type { Title, TitleInfo } from '../types'
 import { makeBackup, mergeTitles, parseBackup } from './backup'
 import { parseChecklist } from './checklist'
-import { filterLibrary, withInfo, withStatus } from './library'
+import { filterLibrary, hasUnseen, withInfo, withSeasons, withStatus } from './library'
 
 const clock = { today: '2026-12-15', now: '2026-12-15T10:00:00.000Z' }
 const movie: TitleInfo = { id: 'tmdb-movie:603', source: 'tmdb-movie', sourceId: 603, kind: 'movie', title: 'The Matrix', genres: [] }
@@ -59,4 +59,16 @@ test('checklist code', () => {
     { id: 'tmdb-movie:1', status: 'planned' },
   ])
   expect(parseChecklist('hello w:m603')).toEqual([])
+})
+
+test('seasons chosen on the checklist', () => {
+  const marks = parseChecklist('WN1 w:a128893,tv5 l:tv7 p:tv9 s:a128893=1,tv7=2,tv9=1,tv11=3')
+  expect(marks.map((m) => [m.id, m.seasons])).toEqual([['anilist:128893', 1], ['tmdb-tv:5', undefined], ['tmdb-tv:7', 2], ['tmdb-tv:9', undefined]])
+  const all = withStatus(show, 'watched', undefined, clock)
+  expect(hasUnseen(all)).toBe(false)
+  const one = withSeasons(all, 1, 'later')!
+  expect(one).toMatchObject({ seasonsWatched: 1, updatedAt: 'later' })
+  expect(hasUnseen(one)).toBe(true)
+  expect(withSeasons(all, 9, 'later')).toBeNull()
+  expect(withSeasons(make({}), 1, 'later')).toBeNull()
 })

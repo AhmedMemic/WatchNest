@@ -1,9 +1,10 @@
 // The daily look for news: runs in the app (there is no server), at most once in 20 hours.
 import { animeStatus } from '../api/anilist'
 import { animeProviders, franchise, GoneError, moviesOf, tmdbDetails, type Part } from '../api/tmdb'
+import { noteSeasons } from '../db/actions'
 import { db } from '../db/db'
 import { getTmdbKey } from '../db/queries'
-import { isSeries } from '../logic/anime'
+import { isSeries, sameShow } from '../logic/anime'
 import { today } from '../logic/dates'
 import { pool } from '../logic/pool'
 import {
@@ -30,6 +31,8 @@ interface Found {
   news: News[]
   facts: Facts[]
   upcoming: Upcoming[]
+  /** How many seasons are out, so the library can show what I haven't seen. */
+  seasons: { id: string; n: number; ids?: number[] }[]
 }
 
 export async function checkState(): Promise<CheckState> {
@@ -47,13 +50,14 @@ async function releaseOf(t: TitleInfo, key: string): Promise<Release | null> {
 }
 
 async function checkTmdb(titles: Title[], old: Map<string, Facts>, key: string, day: string): Promise<Found> {
-  const out: Found = { news: [], facts: [], upcoming: [] }
+  const out: Found = { news: [], facts: [], upcoming: [], seasons: [] }
   const mine = titles.filter((t) => t.source !== 'anilist' && (t.status === 'planned' || (t.source === 'tmdb-tv' && isFollowed(t))))
   await pool(mine, 6, async (t) => {
     const r = await releaseOf(t, key)
     if (!r) return void out.facts.push({ id: t.id })
     out.news.push(...titleNews(t, r, old.get(t.id), day, !old.has(lookedAt(t.id))))
     out.facts.push(factsOf(t.id, r), { id: lookedAt(t.id) })
+    if (r.seasons) out.seasons.push({ id: t.id, n: r.seasons })
     if (t.status === 'planned') {
       const e = t.source === 'tmdb-movie' ? expected(r, day)
         : r.available ? null : { what: 'season' as const, date: r.next?.date, season: r.next?.season ?? 1 }
@@ -94,7 +98,7 @@ async function checkTmdb(titles: Title[], old: Map<string, Facts>, key: string, 
 const known = (start: string) => (/^\d{4}-\d\d-\d\d$/.test(start) && !start.includes('99') ? start : undefined)
 
 async function checkAnime(titles: Title[], old: Map<string, Facts>, key: string | null, day: string): Promise<Found> {
-  const out: Found = { news: [], facts: [], upcoming: [] }
+  const out: Found = { news: [], facts: [], upcoming: [], seasons: [] }
   const mine = titles.filter((t) => t.source === 'anilist' && isFollowed(t))
   if (!mine.length) return out
   const nodes = await animeStatus([...new Set(mine.flatMap((t) => [t.sourceId, ...(t.seasonIds ?? [])]))])
@@ -103,7 +107,7 @@ async function checkAnime(titles: Title[], old: Map<string, Facts>, key: string 
   for (const t of mine) {
     const ids = new Set(t.seasonIds ?? [t.sourceId])
     const linked = [...ids].flatMap((id) => nodes.get(id)?.links ?? []).filter((id) => !have.has(id))
-    for (const id of linked) if (isSeries(nodes.get(id)?.format ?? null)) ids.add(id)
+    for (const id of linked) if (isSeries(nodes.get(id)?.format ?? null) && sameShow(t.sourceId, id)) ids.add(id)
     const list = [...ids].map((id) => nodes.get(id)).filter((n) => !!n).sort((a, b) => a.start.localeCompare(b.start))
     const serial = t.seasonsReleased !== undefined
     const seasons = list.filter((n) => isOut(n.id)).length
@@ -120,6 +124,7 @@ async function checkAnime(titles: Title[], old: Map<string, Facts>, key: string 
     }
     out.news.push(...titleNews(t, r, was, day, quiet))
     out.facts.push(factsOf(t.id, r), { id: lookedAt(t.id) })
+    if (serial && seasons) out.seasons.push({ id: t.id, n: seasons, ids: list.map((n) => n.id) })
     if (r.next && (t.status === 'planned' ? !seasons : t.seasonsWatched))
       out.upcoming.push({ id: t.id, from: 'anilist', reason: t.status === 'planned' ? 'planned' : 'season', info: brief(t), what: 'season', ...r.next })
     // Movies that continue the story
@@ -149,6 +154,7 @@ async function store(from: Upcoming['from'], found: Found) {
     await db.upcoming.filter((u) => u.from === from).delete()
     await db.upcoming.bulkPut(found.upcoming)
   })
+  for (const s of found.seasons) await noteSeasons(s.id, s.n, s.ids)
 }
 
 export interface CheckResult {

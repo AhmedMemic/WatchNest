@@ -8,6 +8,8 @@ export interface AnimeNode {
   /** YYYY-MM-DD, unknown parts as 99 so they sort last. */
   start: string
   links: number[]
+  title?: string
+  episodes?: number
 }
 
 const SERIES = new Set(['TV', 'TV_SHORT', 'ONA'])

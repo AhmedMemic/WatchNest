@@ -48,6 +48,7 @@ plain CSS with tokens + CSS Modules, Vitest. No new dependencies unless clearly 
   Over its limit (30/min per IP) it answers 429 **without CORS headers**: in the browser that looks like a failed connection (handled in `ask()`).
 - **Release alerts:** `src/releases/check.ts` (daily, in the app) + rules in `src/logic/releases.ts`; tables `alerts`, `upcoming`, `facts` are per device, not synced.
   `facts` is what the last check knew; `looked:<id>` rows mark what had its quiet first look.
+- **Seasons:** `seasonsWatched` is a count (watched up to there), no episode tracking. Checklist choices already imported are kept in settings `checklistSeasons`, so an old code never undoes later changes.
 - **Suggestions:** `src/suggest/recs.ts` loads, `src/logic/suggest.ts` ranks (pure, live). "Not interested" = status `hidden`: leave it out wherever titles are counted, checked or listed.
 - **Claude picks:** `scripts/picks.ts` (run through `scripts/run.mjs`, Vite's runner, no tsx) + pure parts in `src/logic/picks.ts`.
   Claude gets no tools and only the library lists (never my notes); every pick is looked up in TMDB/AniList, so made-up titles drop out.
